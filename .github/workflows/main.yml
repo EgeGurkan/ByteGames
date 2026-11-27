@@ -22,25 +22,129 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java JDK 21 (Temurin)
+      - name: Setup Java JDK 17 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Pre-installed Android SDK
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: Generate Byte Games All-in-One Icons
-        run: python3 scripts/generate_icons.py
+        run: |
+          mkdir -p assets
+          if [ -f "scripts/generate_icons.py" ]; then
+            python3 scripts/generate_icons.py
+          elif [ ! -f "assets/icon.png" ]; then
+            python3 - << 'PYEOF'
+          import os, struct, zlib
+          os.makedirs("assets", exist_ok=True)
+          def write_png(path, w, h, rows):
+              def chunk(t, d):
+                  return struct.pack("!I", len(d)) + t + d + struct.pack("!I", zlib.crc32(t + d) & 0xFFFFFFFF)
+              raw = b"".join(b"\x00" + r for r in rows)
+              with open(path, "wb") as f:
+                  f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+          class Canvas:
+              def __init__(self, w, h, bg=(0,0,0,0)):
+                  self.w, self.h = w, h
+                  px = bytes(bg)
+                  self.buf = [bytearray(px * w) for _ in range(h)]
+              def rect(self, x0, y0, x1, y1, r, col):
+                  x0, y0, x1, y1, r = int(x0), int(y0), int(x1), int(y1), int(r)
+                  px, r2 = bytes(col), r * r
+                  for y in range(max(0, y0), min(self.h, y1)):
+                      dy = (y0 + r - y) if y < y0 + r else ((y - (y1 - r - 1)) if y >= y1 - r else 0)
+                      dx = int((max(0, r2 - dy * dy)) ** 0.5) if dy else r
+                      xs, xe = max(0, x0 + r - dx), min(self.w, x1 - r + dx)
+                      if xs < xe: self.buf[y][xs*4:xe*4] = px * (xe - xs)
+              def save(self, p): write_png(p, self.w, self.h, self.buf)
+          def make_icon(sz, bg=True, sc=1.0):
+              c = Canvas(sz, sz, (0,0,0,0))
+              if bg:
+                  p = int(sz * 0.025)
+                  c.rect(p, p, sz - p, sz - p, int(sz * 0.22), (22, 27, 42, 255))
+              cx, cy = sz // 2, sz // 2
+              qs, qg = int(sz * 0.32 * sc), int(sz * 0.032 * sc)
+              qr = int(qs * 0.22)
+              c.rect(cx - qg - qs, cy - qg - qs, cx - qg, cy - qg, qr, (235, 134, 42, 255))
+              c.rect(cx + qg, cy - qg - qs, cx + qg + qs, cy - qg, qr, (232, 96, 96, 255))
+              c.rect(cx - qg - qs, cy + qg, cx - qg, cy + qg + qs, qr, (104, 138, 196, 255))
+              c.rect(cx + qg, cy + qg, cx + qg + qs, cy + qg + qs, qr, (68, 174, 108, 255))
+              cs = int(sz * 0.25 * sc)
+              cr, bd = int(cs * 0.26), max(2, int(cs * 0.04))
+              c.rect(cx - cs//2 - bd, cy - cs//2 - bd, cx + cs//2 + bd, cy + cs//2 + bd, cr + bd, (255,255,255,255))
+              c.rect(cx - cs//2, cy - cs//2, cx + cs//2, cy + cs//2, cr, (30, 36, 54, 255))
+              pal = [[(247,201,72,255),(240,147,73,255),(65,55,78,255)],[(84,183,224,255),(143,209,79,255),(235,108,139,255)],[(121,134,203,255),(78,205,196,255),(247,201,72,255)]]
+              ip = int(cs * 0.18)
+              cg = int(cs * 0.04)
+              cw = (cs - 2*ip - 2*cg) // 3
+              for r in range(3):
+                  for col in range(3):
+                      bx, by = cx - cs//2 + ip + col*(cw+cg), cy - cs//2 + ip + r*(cw+cg)
+                      c.rect(bx, by, bx+cw, by+cw, max(2, cw//4), pal[r][col])
+              return c
+          ic = make_icon(1024, True, 1.0)
+          ic.save("assets/icon.png")
+          ic.save("assets/icon-only.png")
+          make_icon(1024, False, 0.72).save("assets/icon-foreground.png")
+          Canvas(1024, 1024, (22, 27, 42, 255)).save("assets/icon-background.png")
+          sp = Canvas(2732, 2732, (22, 27, 42, 255))
+          sp.save("assets/splash.png")
+          sp.save("assets/splash-dark.png")
+          PYEOF
+          fi
+          if [ -f "assets/icon.png" ] && [ ! -f "assets/icon-only.png" ]; then cp assets/icon.png assets/icon-only.png; fi
+          if [ -f "assets/splash.png" ] && [ ! -f "assets/splash-dark.png" ]; then cp assets/splash.png assets/splash-dark.png; fi
 
       - name: Install NPM Dependencies & Prepare Web Bundle (www)
         run: |
-          npm install
-          npm run build:web
+          if [ ! -f "package.json" ]; then
+            cat << 'EOF' > package.json
+          {
+            "name": "byte-games",
+            "version": "1.0.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/android": "^6.2.0",
+              "@capacitor/core": "^6.2.0"
+            },
+            "devDependencies": {
+              "@capacitor/assets": "^3.0.5",
+              "@capacitor/cli": "^6.2.0"
+            }
+          }
+          EOF
+          fi
+          npm install --no-audit --no-fund
+
+          rm -rf www && mkdir -p www
+          for item in index.html styles.css manifest.json sw.js icon.svg assets js; do
+            if [ -e "$item" ]; then cp -r "$item" www/; fi
+          done
 
       - name: Initialize & Sync Capacitor Android Project
         run: |
+          if [ ! -f "capacitor.config.json" ]; then
+            cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.bytegames.app",
+            "appName": "Byte Games",
+            "webDir": "www",
+            "bundledWebRuntime": false,
+            "backgroundColor": "#161b2a"
+          }
+          EOF
+          fi
+
           if [ ! -d "android" ]; then
             npx cap add android
           else
@@ -49,13 +153,14 @@ jobs:
 
       - name: Configure Portrait Orientation & Generate Android Adaptive Icons
         run: |
-          # Lock MainActivity to portrait orientation in AndroidManifest.xml
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ] && ! grep -q 'android:screenOrientation' "$MANIFEST"; then
             sed -i 's/<activity/<activity android:screenOrientation="portrait"/' "$MANIFEST"
           fi
-          # Generate all Android mipmap launcher icons, adaptive icons & splash screens from ./assets
-          npx @capacitor/assets generate --android --iconBackgroundColor '#161b2a' --splashBackgroundColor '#161b2a'
+
+          if [ -f "assets/icon.png" ]; then
+            npx @capacitor/assets generate --android --iconBackgroundColor '#161b2a' --iconBackgroundColorDark '#161b2a' --splashBackgroundColor '#161b2a' --splashBackgroundColorDark '#161b2a' || true
+          fi
           npx cap sync android
 
       - name: Build Debug & Release APKs + AAB with Gradle
@@ -72,13 +177,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p dist-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/Byte-Games-debug.apk
 
-          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
-            cp android/app/build/outputs/bundle/release/app-release.aab dist-apk/Byte-Games-release.aab
+          DEBUG_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -n "$DEBUG_APK" ]; then
+            cp "$DEBUG_APK" dist-apk/Byte-Games-debug.apk
           fi
 
-          # Use repository secrets if provided, otherwise generate a valid self-signed release keystore
+          RELEASE_AAB=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          if [ -n "$RELEASE_AAB" ]; then
+            cp "$RELEASE_AAB" dist-apk/Byte-Games-release.aab
+          fi
+
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > release.keystore
             KS_PASS="$KEYSTORE_PASSWORD"
@@ -100,7 +209,7 @@ jobs:
           fi
 
           BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
-          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           ALIGNED_APK="dist-apk/Byte-Games-aligned.apk"
           SIGNED_APK="dist-apk/Byte-Games-release-signed.apk"
 

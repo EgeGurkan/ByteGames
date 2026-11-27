@@ -1,4 +1,5 @@
 import { Storage } from '../storage.js';
+import { I18n } from '../i18n.js';
 
 export class FlappyGame {
   constructor({ hudEl, stageEl, toolbarEl, ui }) {
@@ -30,8 +31,13 @@ export class FlappyGame {
     this.H = 500;
     this.bird = { x: 96, y: 230, vy: 0, r: 14 };
     this.pipes = [];
+    this.clouds = [
+      { x: 64, y: 92, s: 1.0 },
+      { x: 248, y: 138, s: 0.88 },
+      { x: 168, y: 64, s: 0.72 },
+    ];
     this.score = 0;
-    this.phase = autoStart ? 'playing' : 'ready'; // ready | playing | over
+    this.phase = autoStart ? 'playing' : 'ready';
     this.spawnTimer = 0;
     this.groundX = 0;
     this.updateHUD();
@@ -79,6 +85,12 @@ export class FlappyGame {
 
   _update(dt) {
     const speed = 135 + Math.min(85, this.score * 2.5);
+    if (this.phase !== 'over') {
+      for (const cl of this.clouds) {
+        cl.x -= speed * 0.16 * dt;
+        if (cl.x < -75) cl.x = this.W + 55;
+      }
+    }
     if (this.phase === 'ready') {
       this.bird.y = 230 + Math.sin(performance.now() / 240) * 8;
       this.groundX = (this.groundX - speed * 0.5 * dt) % 24;
@@ -110,7 +122,6 @@ export class FlappyGame {
         this.ui.sound?.place();
         this.updateHUD();
       }
-      // Collision check
       const bx = this.bird.x, by = this.bird.y, br = this.bird.r - 2;
       if (bx + br > p.x && bx - br < p.x + p.w) {
         if (by - br < p.topH || by + br > p.topH + p.gap) {
@@ -133,6 +144,27 @@ export class FlappyGame {
     this.ui.sound?.lose();
   }
 
+  // Draw a clean, artifact-free fluffy cloud using independent subpaths
+  _drawCloud(ctx, x, y, s, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = color;
+
+    // Flat rounded cloud base
+    ctx.beginPath();
+    ctx.roundRect(-34, -4, 68, 20, 10);
+    ctx.fill();
+
+    // Three separate circular puffs (each with its own beginPath so zero chord artifacts!)
+    for (const [px, py, pr] of [[-18, -4, 15], [2, -11, 20], [20, -3, 14]]) {
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   _draw() {
     const ctx = this.ctx;
     const c = this._getColors();
@@ -141,15 +173,10 @@ export class FlappyGame {
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle clouds
-    ctx.fillStyle = c.surface;
-    ctx.beginPath();
-    ctx.arc(70, 95, 22, 0, Math.PI * 2);
-    ctx.arc(94, 90, 28, 0, Math.PI * 2);
-    ctx.arc(118, 96, 20, 0, Math.PI * 2);
-    ctx.arc(260, 145, 18, 0, Math.PI * 2);
-    ctx.arc(282, 140, 24, 0, Math.PI * 2);
-    ctx.fill();
+    // Clean fluffy clouds
+    for (const cl of this.clouds) {
+      this._drawCloud(ctx, cl.x, cl.y, cl.s, c.surface);
+    }
 
     // Pipes
     for (const p of this.pipes) {
@@ -219,15 +246,21 @@ export class FlappyGame {
     if (this.phase === 'ready' || this.phase === 'over') {
       ctx.fillStyle = 'rgba(0,0,0,0.36)';
       ctx.beginPath();
-      ctx.roundRect(W / 2 - 120, H / 2 - 54, 240, 108, 16);
+      ctx.roundRect(W / 2 - 124, H / 2 - 54, 248, 108, 16);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
-      ctx.font = '800 22px system-ui, sans-serif';
-      ctx.fillText(this.phase === 'ready' ? 'Uçmak İçin Dokun' : 'Oyun Bitti!', W / 2, H / 2 - 12);
-      ctx.font = '600 14px system-ui, sans-serif';
+      ctx.font = '800 21px system-ui, sans-serif';
       ctx.fillText(
-        this.phase === 'ready' ? 'Dokun veya Boşluk tuşuna bas' : `Skor: ${this.score} • Tekrar için dokun`,
+        this.phase === 'ready' ? I18n.t('Uçmak İçin Dokun', 'Tap to Fly') : I18n.t('Oyun Bitti!', 'Game Over!'),
+        W / 2,
+        H / 2 - 12
+      );
+      ctx.font = '600 13.5px system-ui, sans-serif';
+      ctx.fillText(
+        this.phase === 'ready'
+          ? I18n.t('Dokun veya Boşluk tuşuna bas', 'Tap or press Space')
+          : `${I18n.t('Skor', 'Score')}: ${this.score} • ${I18n.t('Tekrar için dokun', 'Tap to retry')}`,
         W / 2,
         H / 2 + 22
       );
@@ -243,8 +276,8 @@ export class FlappyGame {
 
   buildDOM() {
     this.hudEl.innerHTML = `
-      <div class="hud-pill"><span class="hud-label">SKOR</span><span class="hud-value" id="flp-score">0</span></div>
-      <div class="hud-pill"><span class="hud-label">EN YÜKSEK</span><span class="hud-value" id="flp-best">${Storage.getHighScore(this.id)}</span></div>
+      <div class="hud-pill"><span class="hud-label">${I18n.t('SKOR', 'SCORE')}</span><span class="hud-value" id="flp-score">0</span></div>
+      <div class="hud-pill"><span class="hud-label">${I18n.t('EN YÜKSEK', 'BEST')}</span><span class="hud-value" id="flp-best">${Storage.getHighScore(this.id)}</span></div>
     `;
     this.stageEl.innerHTML = `<div class="arcade-canvas-wrap"><canvas id="flp-canvas" width="360" height="500" class="arcade-canvas"></canvas></div>`;
     this.canvas = this.stageEl.querySelector('#flp-canvas');

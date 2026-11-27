@@ -61,6 +61,13 @@ JS_ORDER = [
     "js/games/paddlebreaker.js",
     "js/games/carracing.js",
     "js/games/trafficjam.js",
+    "js/games/wordhunt60.js",
+    "js/games/subwaysurfer.js",
+    "js/games/fastfood.js",
+    "js/games/candymatch.js",
+    "js/games/coinflip.js",
+    "js/games/rps.js",
+    "js/games/prismtd.js",
     "js/app.js",
 ]
 
@@ -154,7 +161,7 @@ def build_universal_index():
             <div class="hero-text">
               <div class="hero-badge">ALL-IN-ONE ARCADE</div>
               <h1 class="home-title">Byte Games</h1>
-              <p class="home-subtitle">5 klasik bulmaca oyunu tek pakette</p>
+              <p class="home-subtitle">50 klasik bulmaca, kart ve arcade oyunu tek pakette</p>
             </div>
           </div>
           <div id="hero-stats" class="hero-stats"></div>

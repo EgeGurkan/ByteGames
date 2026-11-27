@@ -45,6 +45,13 @@ import { BrickBreakerGame } from './games/brickbreaker.js';
 import { PaddleBreakerGame } from './games/paddlebreaker.js';
 import { CarRacingGame } from './games/carracing.js';
 import { TrafficJamGame } from './games/trafficjam.js';
+import { WordHunt60Game } from './games/wordhunt60.js';
+import { SubwaySurferGame } from './games/subwaysurfer.js';
+import { ByteFastFoodGame } from './games/fastfood.js';
+import { CandyMatchGame } from './games/candymatch.js';
+import { CoinFlipGame } from './games/coinflip.js';
+import { RockPaperScissorsGame } from './games/rps.js';
+import { PrismTDGame } from './games/prismtd.js';
 
 const CATEGORIES = [
   { id: 'all', tr: 'Tümü', en: 'All' },
@@ -206,7 +213,7 @@ const GAMES = [
   {
     id: 'wordfinder',
     category: 'puzzle',
-    title: 'Kelime Avı',
+    title: 'Kelime Bulucu',
     titleEn: 'Word Finder',
     desc: 'Harf tablosunda gizlenen kelimeleri yatay, dikey veya çapraz sürükleyerek bul.',
     descEn: 'Swipe across horizontal, vertical, or diagonal letters to find all hidden words.',
@@ -798,8 +805,8 @@ const GAMES = [
       <circle cx="15" cy="15" r="3" fill="currentColor"/>
       <rect x="6" y="22" width="16" height="4" rx="2" fill="currentColor"/>
     </svg>`,
-    rules: ['Raketini sağa-sola kaydırarak geri dönen tek topu karşıla ve yukarı sektir.', 'Düşen kapsülleri yakalayarak Geniş Raket (↔) ve Alt Kalkan (🛡) kazan!'],
-    rulesEn: ['Slide your paddle horizontally to catch the returning ball and bounce it back up.', 'Catch falling power-ups for Wide Paddle (↔), Floor Shield (🛡), and bonus points!'],
+    rules: ['Raketini sağa-sola kaydırarak geri dönen tek topu karşıla ve yukarı sektir.', 'Mavi/yeşil güçlendirmeleri (Geniş Raket, Ateş Topu, Çift Lazer, Mıknatıs, Kalkan) topla; kırmızı/mor debuff kapsüllerine (Dar Raket, Ters Yön, Hızlı/Hayalet Top) dikkat et!'],
+    rulesEn: ['Slide your paddle horizontally to catch the returning ball and bounce it back up.', 'Collect timed buffs (Wide, Fireball, Twin Lasers, Magnet, Shield) and watch out for red/purple debuffs (Shrink, Reverse, Hyper/Ghost Ball)!'],
   },
   {
     id: 'carracing',
@@ -818,7 +825,135 @@ const GAMES = [
     rules: ['Sol/Sağ şerit butonları, ekran dokunuşu veya yön tuşlarıyla araçların arasından sıyrıl.', 'Mavi ⚡ Nitro ikonu geçici hız patlaması ve çarpışma koruması sağlar!'],
     rulesEn: ['Tap Left/Right or use Arrow keys to switch lanes and dodge rival cars.', 'Grab blue ⚡ Nitro bolts for an invincible high-speed burst!'],
   },
+  {
+    id: 'wordhunt60',
+    category: 'puzzle',
+    title: 'Kelime Avı',
+    titleEn: 'Word Rush (60s)',
+    desc: '60 saniyede 4×4 harf tablosunda parmağını sürükleyerek en çok kelimeyi türet!',
+    descEn: 'Swipe adjacent letters on a 4×4 board to form as many words as you can in 60 seconds!',
+    hasDifficulty: false,
+    controller: WordHunt60Game,
+    icon: `<svg viewBox="0 0 28 28" width="30" height="30" fill="none">
+      <rect x="3" y="3" width="10" height="10" rx="2.5" fill="var(--accent)"/>
+      <rect x="15" y="3" width="10" height="10" rx="2.5" fill="currentColor" opacity="0.22"/>
+      <rect x="3" y="15" width="10" height="10" rx="2.5" fill="currentColor" opacity="0.22"/>
+      <rect x="15" y="15" width="10" height="10" rx="2.5" fill="#f7c948"/>
+      <text x="8" y="10.8" text-anchor="middle" font-size="7.5" font-weight="900" fill="#fff">K</text>
+      <text x="20" y="22.8" text-anchor="middle" font-size="7.5" font-weight="900" fill="#111">A</text>
+    </svg>`,
+    rules: ['Komşu harfleri (yatay, dikey veya çapraz) sürükleyerek en az 3 harfli anlamlı kelimeler türet.', 'Oyun 60 saniye sürer; son 10 saniyede saat tik-tik sesiyle geri sayar!'],
+    rulesEn: ['Drag across 8-way adjacent tiles to spell valid 3+ letter words.', 'Each round lasts 60 seconds with a crisp clock tick countdown in the final 10 seconds!'],
+  },
+  {
+    id: 'candymatch',
+    category: 'puzzle',
+    title: 'Şeker Patlat',
+    titleEn: 'Sweet Crush',
+    desc: 'Renkli şekerleri eşleştir; çizgili roket, paket bomba ve gökkuşağı şekeri üret!',
+    descEn: 'Match 3+ candies and trigger Striped Blasters, 3×3 Bombs, and Rainbow Color Bombs!',
+    hasDifficulty: false,
+    controller: CandyMatchGame,
+    icon: `<svg viewBox="0 0 28 28" width="30" height="30">
+      <circle cx="9" cy="10" r="5" fill="#ff4d6d"/>
+      <rect x="15" y="5" width="9" height="9" rx="3" fill="#40c057"/>
+      <polygon points="9,15 14,20 9,25 4,20" fill="#339af0"/>
+      <circle cx="19.5" cy="20" r="5" fill="#fcc419"/>
+    </svg>`,
+    rules: ['Komşu iki şekerin yerini değiştirerek en az 3 aynı şekeri yan yana veya alt alta getir.', '4’lü eşleşme çizgili roket, L/T eşleşme alan bombası, 5’li eşleşme gökkuşağı bombası üretir!'],
+    rulesEn: ['Swap adjacent candies to match 3 or more in a row or column.', 'Match 4 for a Striped Blaster, L/T for a 3×3 Bomb, or 5 for a Rainbow Color Bomb!'],
+  },
+  {
+    id: 'coinflip',
+    category: 'card',
+    title: 'Yazı Tura',
+    titleEn: 'Coin Flip',
+    desc: '3B metalik parayı havaya fırlat: ister Yazı/Tura tahmin serisi yap, ister serbest at!',
+    descEn: 'Flip a 3D metallic coin for instant 50/50 decisions or call Heads/Tails streaks!',
+    hasDifficulty: false,
+    controller: CoinFlipGame,
+    icon: `<svg viewBox="0 0 28 28" width="30" height="30">
+      <circle cx="14" cy="14" r="10.5" fill="#f7c948" stroke="#c98a18" stroke-width="2"/>
+      <text x="14" y="17.8" text-anchor="middle" font-size="10" font-weight="900" fill="#4a3000">₺</text>
+    </svg>`,
+    rules: ['Yazı At / Tura At butonlarıyla tahmin serisi yakala veya paraya dokunarak serbest atış yap.'],
+    rulesEn: ['Pick Flip Heads / Flip Tails to build a prediction streak, or tap the coin for an unbiased toss.'],
+  },
+  {
+    id: 'rps',
+    category: 'card',
+    title: 'Taş Kağıt Makas',
+    titleEn: 'Rock Paper Scissors',
+    desc: 'Yapay zekaya karşı veya aynı ekranda 2 kişilik hızlı Taş-Kağıt-Makas düellosu!',
+    descEn: 'Classic Rock-Paper-Scissors duel against AI or 2-Player secret pass-and-play!',
+    hasDifficulty: false,
+    controller: RockPaperScissorsGame,
+    icon: `<svg viewBox="0 0 28 28" width="30" height="30" fill="none">
+      <circle cx="9" cy="18" r="5" fill="#8d99ae"/>
+      <rect x="15" y="12" width="8" height="10" rx="2" fill="#f4f6f9" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M10 6l5 6M15 6l-5 6" stroke="#e05a5a" stroke-width="2.3" stroke-linecap="round"/>
+    </svg>`,
+    rules: ['Taş makası kırar, makas kağıdı keser, kağıt taşı sarar. Üstten vs AI veya 2 Kişilik seçebilirsin!'],
+    rulesEn: ['Rock beats Scissors, Scissors beats Paper, Paper beats Rock. Supports vs AI and 2-Player mode!'],
+  },
+  {
+    id: 'subwaysurfer',
+    category: 'arcade',
+    title: 'Metro Koşusu',
+    titleEn: 'Metro Runner',
+    desc: '3 şeritli metro raylarında koş, trenlerin üstüne zıpla, Jetpack ve Kaykay topla!',
+    descEn: 'Dash down 3D subway tracks, surf train roofs, and grab Jetpacks, Magnets & Hoverboards!',
+    hasDifficulty: false,
+    controller: SubwaySurferGame,
+    icon: `<svg viewBox="0 0 28 28" width="30" height="30" fill="none">
+      <path d="M6 25L11 5M22 25L17 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <rect x="8" y="8" width="12" height="11" rx="3" fill="#3b82c4"/>
+      <circle cx="14" cy="22" r="3" fill="#f7c948"/>
+    </svg>`,
+    rules: ['Sağa/sola geç, engellerin üzerinden Zıpla (▲), yüksek bariyerlerin altından Kay (▼).', 'Rampalı trenlerin üstüne çıkabilir, 🚀 Jetpack, 🧲 Mıknatıs ve 🛹 Kaykay kalkanı toplayabilirsin!'],
+    rulesEn: ['Swipe or tap to switch lanes, Jump (▲) over hurdles/onto trains, and Roll (▼) under high gates.', 'Collect 🚀 Jetpacks, 🧲 Coin Magnets, and crash-saving 🛹 Hoverboards!'],
+  },
+  {
+    id: 'fastfood',
+    category: 'arcade',
+    title: 'Byte FastFood',
+    titleEn: 'Byte FastFood',
+    desc: 'Süre bitmeden hamburger, pizza, patates ve içecek hazırlayıp sipariş paketlerini sat!',
+    descEn: 'Cook burgers, pizzas, fries & sodas on time, pack customer combos, and cash in!',
+    hasDifficulty: false,
+    controller: ByteFastFoodGame,
+    icon: `<svg viewBox="0 0 28 28" width="30" height="30">
+      <path d="M5 13a9 7 0 0 1 18 0Z" fill="#f09349"/>
+      <rect x="4" y="14" width="20" height="3.2" rx="1.5" fill="#7a4419"/>
+      <rect x="5" y="18" width="18" height="4" rx="2" fill="#f7c948"/>
+    </svg>`,
+    rules: ['Alttaki istasyonlara dokunarak ürünleri pişir; yeşil HAZIR olduğunda yanmadan pakete ekle.', 'Paketin üstteki müşteri fişlerinden biriyle eşleştiğinde SAT! butonuna veya fişe dokunarak teslim et!'],
+    rulesEn: ['Tap kitchen stations to cook items, then tap again when READY (green) before they burn!', 'Match any waiting customer ticket and tap SERVE! (or the glowing ticket) to earn cash + tips!'],
+  },
+  {
+    id: 'prismtd',
+    category: 'arcade',
+    title: 'Prizma Savunma',
+    titleEn: 'Prism Defense',
+    desc: 'Neon geometrik kuleler kurup yükselterek Prizma Çekirdeğini dalgalara karşı koru!',
+    descEn: 'Build & upgrade neon geometric Prism towers and unleash Core Pulses to defend the core!',
+    hasDifficulty: false,
+    controller: PrismTDGame,
+    icon: `<svg viewBox="0 0 28 28" width="30" height="30" fill="none">
+      <polygon points="14,3 24,21 4,21" stroke="#00f5d4" stroke-width="2.2" fill="rgba(0,245,212,0.2)"/>
+      <circle cx="14" cy="15" r="3" fill="#ff4d8d"/>
+    </svg>`,
+    rules: ['Alttan kule tipini (▲ Lazer, ◆ Buzul, ⬡ Nabız, ★ Prizma) seçip haritadaki + yuvalarına kur.', 'Kurulu bir kuleye tekrar dokunarak Lv.2 ve Lv.3 seviyesine yükselt; 💥 Nabız ile şok dalgası yay!'],
+    rulesEn: ['Select a Prism tower (▲ Laser, ◆ Cryo, ⬡ Pulse, ★ Prism) and tap + nodes along the circuit.', 'Tap built towers to upgrade up to Lv.3, and trigger 💥 Core Pulse to push back waves!'],
+  },
 ];
+
+// Randomize game card order on every app launch!
+const SESSION_GAMES = [...GAMES];
+for (let i = SESSION_GAMES.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [SESSION_GAMES[i], SESSION_GAMES[j]] = [SESSION_GAMES[j], SESSION_GAMES[i]];
+}
 
 // DOM references
 const topBar = document.querySelector('.top-bar');
@@ -850,6 +985,7 @@ if (!btnLang) {
 let activeGameDef = null;
 let activeInstance = null;
 let activeCategory = 'all';
+let searchQuery = '';
 let toastTimer = null;
 
 function gTitle(g) {
@@ -876,6 +1012,8 @@ btnLang.addEventListener('click', () => {
   updateLangBtn();
   if (activeGameDef) {
     if (typeof activeInstance?.render === 'function') activeInstance.render();
+    if (typeof activeInstance?.renderAll === 'function') activeInstance.renderAll();
+    if (typeof activeInstance?.renderDock === 'function') activeInstance.renderDock();
     if (typeof activeInstance?.updateHUD === 'function') activeInstance.updateHUD();
     I18n.translateActiveGameDOM(gameScreen);
   } else {
@@ -1023,6 +1161,18 @@ const uiHelpers = {
   },
 };
 
+function normSearch(s) {
+  return (s || '')
+    .toLocaleLowerCase('tr-TR')
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .trim();
+}
+
 function renderCategoryBar() {
   let bar = document.getElementById('cat-tabs');
   if (!bar) {
@@ -1043,28 +1193,62 @@ function renderCategoryBar() {
       renderHome();
     });
   });
-}
 
-function renderHome() {
-  renderCategoryBar();
-  const subEl = document.querySelector('.home-subtitle');
-  if (subEl) {
-    subEl.textContent = I18n.t(
-      `${GAMES.length} klasik bulmaca, kart ve arcade oyunu tek pakette`,
-      `${GAMES.length} classic puzzle, card & arcade games in one hub`
-    );
+  // Ensure compact search bar exists directly beneath #cat-tabs
+  let searchWrap = document.getElementById('search-bar-wrap');
+  if (!searchWrap) {
+    searchWrap = document.createElement('div');
+    searchWrap.id = 'search-bar-wrap';
+    searchWrap.className = 'search-bar-wrap';
+    searchWrap.innerHTML = `
+      <span class="search-icon">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7.5"/>
+          <line x1="20" y1="20" x2="16.35" y2="16.35"/>
+        </svg>
+      </span>
+      <input id="game-search" class="search-input" type="search" autocomplete="off" spellcheck="false" />
+      <button id="search-clear" class="search-clear hidden" type="button" aria-label="Clear">×</button>
+    `;
+    gameGrid.parentNode.insertBefore(searchWrap, gameGrid);
+
+    const inputEl = searchWrap.querySelector('#game-search');
+    const clearBtn = searchWrap.querySelector('#search-clear');
+    inputEl.addEventListener('input', () => {
+      searchQuery = inputEl.value;
+      clearBtn.classList.toggle('hidden', !searchQuery);
+      renderGameCards();
+    });
+    clearBtn.addEventListener('click', () => {
+      searchQuery = '';
+      inputEl.value = '';
+      clearBtn.classList.add('hidden');
+      Sound.tap();
+      renderGameCards();
+    });
   }
 
-  gameGrid.innerHTML = '';
-  let activeSavesCount = 0;
+  const inputEl = searchWrap.querySelector('#game-search');
+  if (inputEl) {
+    inputEl.placeholder = I18n.t('Oyun ara...', 'Search games...');
+  }
+}
 
-  GAMES.forEach((g) => {
-    const saved = Storage.loadGameState(g.id);
-    const hasActiveSave = Boolean(saved && !saved.gameOver && !saved.won && !saved.roundOver && !saved.over);
-    if (hasActiveSave) activeSavesCount++;
+function renderGameCards() {
+  gameGrid.innerHTML = '';
+  const q = normSearch(searchQuery);
+
+  const visibleGames = SESSION_GAMES.filter((g) => {
+    if (activeCategory !== 'all' && g.category !== activeCategory) return false;
+    if (!q) return true;
+    const hay = normSearch(`${g.title} ${g.titleEn} ${g.desc} ${g.descEn} ${g.id}`);
+    return hay.includes(q);
   });
 
-  const visibleGames = activeCategory === 'all' ? GAMES : GAMES.filter((g) => g.category === activeCategory);
+  if (visibleGames.length === 0) {
+    gameGrid.innerHTML = `<div class="empty-search-state">${I18n.t('Aramanızla eşleşen oyun bulunamadı.', 'No games match your search.')}</div>`;
+    return;
+  }
 
   visibleGames.forEach((g) => {
     const saved = Storage.loadGameState(g.id);
@@ -1118,6 +1302,26 @@ function renderHome() {
     });
     gameGrid.appendChild(card);
   });
+}
+
+function renderHome() {
+  renderCategoryBar();
+  const subEl = document.querySelector('.home-subtitle');
+  if (subEl) {
+    subEl.textContent = I18n.t(
+      `${GAMES.length} klasik bulmaca, kart ve arcade oyunu tek pakette`,
+      `${GAMES.length} classic puzzle, card & arcade games in one hub`
+    );
+  }
+
+  let activeSavesCount = 0;
+  GAMES.forEach((g) => {
+    const saved = Storage.loadGameState(g.id);
+    const hasActiveSave = Boolean(saved && !saved.gameOver && !saved.won && !saved.roundOver && !saved.over);
+    if (hasActiveSave) activeSavesCount++;
+  });
+
+  renderGameCards();
 
   if (heroStats) {
     const stats = Storage.getStats();

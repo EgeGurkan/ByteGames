@@ -1,72 +1,79 @@
-# Byte Games — 43-in-1 Bilingual (EN / TR) Puzzle, Card, Board \& Arcade Hub
+# Byte Games — 50-in-1 Bilingual (EN / TR) Puzzle, Card, Board \& Arcade Hub
 
-**Byte Games** is a lightweight, offline-first, mobile-ready **43-in-1** game collection built with zero external runtime dependencies (Vanilla HTML5, CSS3, Canvas, JavaScript, and Web Audio API). Featuring instant **English (`EN`) / Turkish (`TR`)** language switching, 9 curated light/dark themes, custom theme-adaptive scrollbars, and local Pass-and-Play + AI multiplayer, it runs directly in any modern browser, opens as a single standalone `index.html` file, installs as a Progressive Web App (PWA), and compiles automatically into a signed Android `.apk` / `.aab` via **Capacitor** and **GitHub Actions**.
+**Byte Games** is a lightweight, offline-first, mobile-ready **50-in-1** game collection built with zero external runtime dependencies (Vanilla HTML5, CSS3, Canvas, JavaScript, and Web Audio API). Featuring instant **English (`EN`) / Turkish (`TR`)** language switching, randomized game discovery on every launch, a fast live search bar, 9 curated light/dark themes, custom theme-adaptive scrollbars, and local Pass-and-Play + AI multiplayer, it runs directly in any modern browser, opens as a single standalone `index.html` file, installs as a Progressive Web App (PWA), and compiles automatically into a signed Android `.apk` / `.aab` via **Capacitor** and **GitHub Actions**.
 
-**Live Demo:** [https://egegurkan.github.io/ByteGames/](https://egegurkan.github.io/ByteGames/)
+**Live:** [https://egegurkan.github.io/ByteGames/](https://egegurkan.github.io/ByteGames/)
 
 ---
 
-## Included Games (43 Total)
+## Included Games (50 Total)
 
-### Puzzle, Logic \& Word Games (15)
+### Puzzle, Logic \& Word Games (17)
 
-1. **Block Grid (*Blok Yerleştir*)** — 10×10 polyomino block placement with simultaneous row/column combo clears and 5 starting Undo charges (+1 every 10 moves).
-2. **Number Slide (*Numara Kaydır*)** — Theme-adaptive 4×4 power-of-two sliding tile puzzle with heuristic hints and 5 starting Undo charges (+1 every 10 moves).
-3. **Minesweeper (*Mayın Tarlası*)** — 5 difficulty levels (`Beginner`–`Extreme`), safe first tap, seamless merged-block aesthetic, Dig/Flag switcher, mobile long-press flagging, and chording.
-4. **Sudoku** — 5 difficulty levels (`Beginner`–`Extreme`), uniquely solvable generator, circular-cell board, remaining-digit counters, pencil notes with auto-cleanup, and hints.
-5. **Shikaku** — 5 difficulty levels (`5×5`–`9×9`), Japanese area-rectangle logic puzzle where each drawn rectangle contains exactly one clue equal to its `width × height`.
-6. **Block Fill (*Blok Doldur*)** — Single-line path puzzle: drag continuously from the start square to fill 100% of open cells on the board.
-7. **Multi Color Fill (*Renk Bağla*)** — Connect every pair of matching colored endpoints end-to-end without crossing or overwriting other color pipes.
-8. **Word Finder (*Kelime Avı*)** — 8-direction word search puzzle with automatic **English** and **Turkish** word banks tied to the top-bar `EN`/`TR` switch.
-9. **Word Guess (*Kelime Tahmin*)** — Single-word focus 5-letter word deduction puzzle with locked-in hints, compact attempt history chips, and **English** \& **Turkish** dictionaries.
-10. **Mahjong** — 5 difficulty layouts (`24`–`72` opaque layered tiles), free-tile matching rules, shuffle, hints, and undo.
-11. **Water Sort** — Liquid color sorting puzzle across test tubes with infinite progressive levels and undo.
-12. **Sand Fall** — Cellular-automata falling colored sand puzzle where a continuous same-color bridge from left wall to right wall clears!
-13. **Sound Memory** — Audio-visual musical sequence memory game powered by Web Audio harmonic tones.
-14. **Hangman (*Adam Asmaca*)** — Live host/operator gallows board where one player enters a secret word and operates letter guesses for spectators.
-15. **Traffic Jam (*Trafik Çıkışı*)** — 6×6 sliding parking-lot puzzle with a built-in BFS shortest-path Hint solver; slide blocking cars and trucks aside so the red sports car reaches the EXIT!
+1. **Word Rush 60s (*Kelime Avı*)** — Fast-paced 60-second 4×4 Boggle-style word hunt powered by a compact offline Turkish (TDK-based) \& English lexicon, instant Trie board solver, 90° board rotation, and a crisp mechanical clock tick countdown during the final 10 seconds.
+2. **Sweet Crush (*Şeker Patlat*)** — 8×8 Match-3 candy puzzle with Striped Row/Column Blasters, 3×3 Wrapped Bombs, Rainbow Color Bombs, cascades, and hints.
+3. **Block Grid (*Blok Yerleştir*)** — 10×10 polyomino block placement with simultaneous row/column combo clears and 5 starting Undo charges (+1 every 10 moves).
+4. **Number Slide (*Numara Kaydır*)** — Theme-adaptive 4×4 power-of-two sliding tile puzzle with heuristic hints and 5 starting Undo charges (+1 every 10 moves).
+5. **Minesweeper (*Mayın Tarlası*)** — 5 difficulty levels (`Beginner`–`Extreme`), safe first tap, Dig/Flag switcher, mobile long-press flagging, and chording.
+6. **Sudoku** — 5 difficulty levels (`Beginner`–`Extreme`), uniquely solvable generator, circular-cell board, remaining-digit counters, pencil notes, and hints.
+7. **Shikaku** — 5 difficulty levels (`5×5`–`9×9`), Japanese area-rectangle logic puzzle where each rectangle contains one clue equal to its `width × height`.
+8. **Block Fill (*Blok Doldur*)** — Single-line path puzzle: drag continuously from the start square to fill 100% of open cells on the board.
+9. **Multi Color Fill (*Renk Bağla*)** — Connect every pair of matching colored endpoints end-to-end without crossing other color pipes.
+10. **Word Finder (*Kelime Bulucu*)** — 8-direction word search puzzle with automatic **English** and **Turkish** word banks tied to the `EN`/`TR` switch.
+11. **Word Guess (*Kelime Tahmin*)** — Single-word focus 5-letter word deduction puzzle with locked-in hints, compact attempt history chips, and **EN** / **TR** dictionaries.
+12. **Mahjong** — 5 difficulty layouts (`24`–`72` opaque layered tiles), free-tile matching rules, shuffle, hints, and undo.
+13. **Water Sort** — Liquid color sorting puzzle across test tubes with infinite progressive levels and undo.
+14. **Sand Fall** — Cellular-automata falling colored sand puzzle where a continuous same-color bridge from left wall to right wall clears!
+15. **Sound Memory** — Audio-visual musical sequence memory game powered by Web Audio harmonic tones.
+16. **Hangman (*Adam Asmaca*)** — Live host/operator gallows board where one player enters a secret word and operates letter guesses for spectators.
+17. **Traffic Jam (*Trafik Çıkışı*)** — 6×6 sliding parking-lot puzzle with a built-in BFS shortest-path Hint solver; slide blocking vehicles aside so the red car reaches the EXIT!
 
-### Card \& Board Games (12 — AI \& Local Pass-and-Play Multiplayer)
+### Card, Board \& Quick Party Games (14 — AI \& Local Pass-and-Play)
 
-16. **Solitaire (Klondike)** — 5 difficulty levels, tall legible face-up cards vs compact face-down pills, valid destination highlights, smart auto-move, undo, and Auto-Complete.
-17. **Spider Solitaire** — 5 difficulty levels (1/2/4 suits), 10-column tableau, K→A same-suit run clearing, stock deals, hints, and undo.
-18. **FreeCell** — All-face-up 52-card strategy with 4 Free Cells, 4 Foundations, supermove capacity calculation, smart auto-move, and undo.
-19. **Blackjack 21** — Persistent chip bankroll, customizable bets, Hit, Stand, Double Down, 3:2 natural Blackjack payout, and Dealer stands on 17.
-20. **Color Uno** — 4-color card shedding with Skip, Reverse, +2, Wild, and +4 cards against 3 AI opponents.
-21. **Turkish Okey (1–4 Players)** — Authentic 106-tile Okey supporting **1 to 4 human players (turn-based Pass \& Play with rack privacy handoff) + AI fill**.
-22. **101 Okey (1–4 Players)** — Authentic 21-tile 101 Okey supporting **1 to 4 human players + AI fill**, 101+ point hand opening, shared table melds, and penalty scoring.
-23. **Chess (*Satranç*** **— vs AI / 2-Player)** — Full 8×8 Chess with 5 AI difficulty levels (Minimax + Alpha-Beta) AND local 2-player mode.
-24. **Checkers (*Dama*** **— vs AI / 2-Player)** — Classic 8×8 Checkers with mandatory jump captures, King promotion, and vs AI / 2-Player toggle.
-25. **Tic-Tac-Toe (vs AI / 2-Player)** — Unbeatable Minimax AI or 2-Player local mode with fixed square cells and live scoreboard.
-26. **Backgammon (*Tavla*** **— vs AI / 2-Player)** — Authentic wooden-framed 24-point Tavla with alternating triangular points, brass-hinged center bar, 3D dice tray, hitting, and bearing off.
-27. **Soccer Pool (vs AI / 2-Player)** — Turn-based finger soccer pool with elastic disc physics; first to 3 goals wins.
+18. **Solitaire (Klondike)** — 5 difficulty levels, tall legible face-up cards vs compact face-down pills, valid destination highlights, smart auto-move, undo, and Auto-Complete.
+19. **Spider Solitaire** — 5 difficulty levels (1/2/4 suits), 10-column tableau, K→A same-suit run clearing, stock deals, hints, and undo.
+20. **FreeCell** — All-face-up 52-card strategy with 4 Free Cells, 4 Foundations, supermove capacity calculation, smart auto-move, and undo.
+21. **Blackjack 21** — Persistent chip bankroll, customizable bets, Hit, Stand, Double Down, 3:2 natural Blackjack payout, and Dealer stands on 17.
+22. **Color Uno** — 4-color card shedding with Skip, Reverse, +2, Wild, and +4 cards against 3 AI opponents.
+23. **Turkish Okey (1–4 Players)** — Authentic 106-tile Okey supporting **1 to 4 human players (turn-based Pass \& Play with rack privacy handoff) + AI fill**.
+24. **101 Okey (1–4 Players)** — Authentic 21-tile 101 Okey supporting **1 to 4 human players + AI fill**, 101+ point hand opening, shared table melds, and penalty scoring.
+25. **Chess (*Satranç*** **— vs AI / 2-Player)** — Full 8×8 Chess with 5 AI difficulty levels (Minimax + Alpha-Beta) AND local 2-player mode.
+26. **Checkers (*Dama*** **— vs AI / 2-Player)** — Classic 8×8 Checkers with mandatory jump captures, King promotion, and vs AI / 2-Player toggle.
+27. **Tic-Tac-Toe (vs AI / 2-Player)** — Unbeatable Minimax AI or 2-Player local mode with fixed square cells and live scoreboard.
+28. **Backgammon (*Tavla*** **— vs AI / 2-Player)** — Authentic wooden-framed 24-point Tavla with alternating triangular points, center bar, dice tray, hitting, and bearing off.
+29. **Soccer Pool (vs AI / 2-Player)** — Turn-based finger soccer pool with elastic disc physics; first to 3 goals wins.
+30. **Coin Flip (*Yazı Tura*)** — 3D metallic spinning coin with unbiased `crypto` 50/50 tosses, Heads/Tails streak mode, and history tracker.
+31. **Rock Paper Scissors (*Taş Kağıt Makas*** **— vs AI / 2-Player)** — Classic hand duel against AI or 2-Player secret pass-and-play mode.
 
-### Arcade, Brick-Breaker \& Racing Games (16)
+### Arcade, Runner, Time-Management, Tower Defense \& Racing Games (19)
 
-28. **Bricks Breaker (*Tuğla Kırıcı*)** — Aim a dotted laser trajectory and fire growing volleys of balls (`×1, ×2, ×3...`) to smash descending numbered bricks!
-29. **Paddle Breaker (*Raket Tuğla Kırıcı*)** — Single-ball classic Arkanoid/Breakout: launch one ball and catch \& bounce it off your sliding paddle with Wide Paddle and Floor Shield power-ups!
-30. **Turbo Racer (*Otoyol Yarışı*)** — 4-lane highway street racing with rival traffic, coin pickups, speedometer, and invincible ⚡ Nitro boosts!
-31. **Flappy Byte** — One-tap endless flyer with crisp physics and progressive gap scaling.
-32. **Sky Bounce** — Vertical platform jumper with normal, moving, and green boost platforms.
-33. **Helix Drop** — Tower bouncing ball drop: pass 2+ gaps in a row to ignite **Smash Mode** and shatter platforms!
-34. **Neon Drift** — Dual-orbit neon runner with instant lane switching and energy orbs.
-35. **Tetris** — Classic 10×20 falling tetrominoes with 7-bag randomizer, ghost piece preview, wall kicks, and hard drop.
-36. **Byte-Man** — Classic maze chomper with pellets, 4 power pellets, frightened ghosts, and 3 lives.
-37. **Ink Pinball** — Artistic pinball with high-powered flippers, vibrant ink splatters, and **5 rotating table maps**!
-38. **Snakes** — Classic smooth grid Snake featuring an in-game **Solid Wall vs Wrap-Around (`Wall: Solid ⇄ Wrap`)** toggle!
-39. **Fruit Slicer** — Swipe-to-slice flying fruits with juice splatter particles while dodging bombs.
-40. **Stack Tower** — Precision tower stacking where overhanging slices fall off and shrink the block.
-41. **8-Ball Pool (*Bilardo*)** — Top-down 6-pocket billiards with pull-back cue aiming and elastic collisions.
-42. **3-Ball Carom (*3 Top Bilardo*)** — Pocketless 3-ball carom billiards with 1-point Carom and 3-point Three-Cushion (*3 Bant*) scoring.
-43. **Ping Pong (vs AI / 2-Player)** — Fast-paced paddle pong with split-screen 2-Player touch mode!
+32. **Metro Runner (*Metro Koşusu*)** — Pseudo-3D 3-lane endless subway runner with roof-surfable ramp trains, hurdles, roll gates, coins, Jetpacks, Magnets, and Hoverboard shields!
+33. **Byte FastFood** — Timed kitchen rush: grill burgers \& hotdogs, bake pizzas, fry fries, pour sodas, assemble combo bags, and serve impatient customers for tips!
+34. **Prism Defense (*Prizma Savunma*)** — Minimalist glowing neon geometric Tower Defense with upgradeable Laser, Cryo, AoE Pulse, and Prism Beam towers plus active Core Shockwaves!
+35. **Bricks Breaker (*Tuğla Kırıcı*)** — Aim a dotted laser trajectory and fire growing volleys of balls (`×1, ×2, ×3...`) to smash descending numbered bricks!
+36. **Paddle Breaker (*Raket Tuğla Kırıcı*)** — Single-ball Breakout/Arkanoid featuring **10 timed Buffs \& Debuffs** (Wide, Fireball, Twin Lasers, Magnet, Slow-Mo, Floor Shield, Mini Paddle, Hyper Ball, Reverse Controls, and Ghost Ball)!
+37. **Turbo Racer (*Otoyol Yarışı*)** — 4-lane highway street racing with smart non-overlapping lane AI, guaranteed escape corridors, coins, speedometer, and invincible ⚡ Nitro boosts!
+38. **Flappy Byte** — One-tap endless flyer with crisp physics and progressive gap scaling.
+39. **Sky Bounce** — Vertical platform jumper with normal, moving, and green boost platforms.
+40. **Helix Drop** — Tower bouncing ball drop: pass 2+ gaps in a row to ignite **Smash Mode** and shatter platforms!
+41. **Neon Drift** — Dual-orbit neon runner with instant lane switching and energy orbs.
+42. **Tetris** — Classic 10×20 falling tetrominoes with 7-bag randomizer, ghost piece preview, wall kicks, and hard drop.
+43. **Byte-Man** — Classic maze chomper with pellets, 4 power pellets, frightened ghosts, and 3 lives.
+44. **Ink Pinball** — Artistic pinball with high-powered flippers, vibrant ink splatters, and **5 rotating table maps**!
+45. **Snakes** — Classic smooth grid Snake featuring an in-game **Solid Wall vs Wrap-Around (`Wall: Solid ⇄ Wrap`)** toggle!
+46. **Fruit Slicer** — Swipe-to-slice flying fruits with juice splatter particles while dodging bombs.
+47. **Stack Tower** — Precision tower stacking where overhanging slices fall off and shrink the block.
+48. **8-Ball Pool (*Bilardo*)** — Top-down 6-pocket billiards with pull-back cue aiming and elastic collisions.
+49. **3-Ball Carom (*3 Top Bilardo*)** — Pocketless 3-ball carom billiards with 1-point Carom and 3-point Three-Cushion (*3 Bant*) scoring.
+50. **Ping Pong (vs AI / 2-Player)** — Fast-paced paddle pong with split-screen 2-Player touch mode!
 
 ---
 
 ## Automated Android APK \& AAB Build (GitHub Actions)
 
-This repository includes a self-contained workflow at `.github/workflows/main.yml` that builds **Byte Games** into a signed Android `.apk` and `.aab` automatically in the cloud:
+This repository includes automated workflows that compile **Byte Games** into a signed Android `.apk` and `.aab` in the cloud:
 
-1. Push your changes to `main` (or run **Build Byte Games Android APK** manually in the **Actions** tab).
+1. Push your changes to `main` (or trigger the Android workflow manually in the **Actions** tab).
 2. Download the **`Byte-Games-Android-APK`** artifact once the run completes (\~2–3 minutes).
 3. Inside the archive you will find **`Byte-Games-release-signed.apk`**, **`Byte-Games-debug.apk`**, and **`Byte-Games-release.aab`**.
 
@@ -78,11 +85,11 @@ This repository includes a self-contained workflow at `.github/workflows/main.ym
 
 All source code, user interface layouts, canvas graphics, bilingual word lists, vector icons, and procedurally synthesized Web Audio sound effects in this repository are **100% original works** created specifically for this project. No proprietary source code, copyrighted artwork, audio recordings, or protected assets from any third-party game or publisher are included or redistributed.
 
-The game rules implemented across all 43 games represent traditional public-domain or abstract mathematical, logic, word, card, board, racing, and arcade gameplay mechanics, which are not subject to copyright protection under international copyright law (including 17 U.S.C. § 102(b) and EU Software Directive principles).
+The game rules implemented across all 50 games represent traditional public-domain or abstract mathematical, logic, word, card, board, time-management, tower-defense, racing, and arcade gameplay mechanics, which are not subject to copyright protection under international copyright law (including 17 U.S.C. § 102(b) and EU Software Directive principles).
 
 ### 2. Trademark \& Non-Affiliation Disclaimer
 
-**Byte Games** is an independent software project and is **not** affiliated with, endorsed by, sponsored by, or officially connected with Mattel (*UNO*), ThinkFun / Ravensburger (*Rush Hour*), Taito (*Arkanoid*), Atari (*Breakout*), Nikoli (*Sudoku / Shikaku*), The New York Times (*Wordle*), Big Duck Games (*Flow Free*), Microsoft (*Minesweeper / Solitaire / FreeCell*), The Tetris Company (*Tetris*), Bandai Namco (*Pac-Man*), State of Play (*INKS.*), dotGEARS (*Flappy Bird*), Halfbrick (*Fruit Ninja*), or any other third-party trademark owners. Any genre or rule-set terms are used strictly in a nominative, functional capacity.
+**Byte Games** is an independent software project and is **not** affiliated with, endorsed by, sponsored by, or officially connected with SYBO / Kiloo (*Subway Surfers*), King (*Candy Crush Saga*), Hasbro (*Boggle*), Mattel (*UNO*), ThinkFun / Ravensburger (*Rush Hour*), Taito (*Arkanoid*), Atari (*Breakout*), Nikoli (*Sudoku / Shikaku*), The New York Times (*Wordle*), Big Duck Games (*Flow Free*), Microsoft (*Minesweeper / Solitaire / FreeCell*), The Tetris Company (*Tetris*), Bandai Namco (*Pac-Man*), State of Play (*INKS.*), dotGEARS (*Flappy Bird*), Halfbrick (*Fruit Ninja*), or any other third-party trademark owners. Any genre or rule-set terms are used strictly in a nominative, functional capacity.
 
 ### 3. Privacy \& Zero Data Collection Policy
 

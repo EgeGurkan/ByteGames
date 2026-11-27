@@ -1,7 +1,7 @@
 {
-  "name": "Byte Games — 43-in-1 Arcade & Puzzle Hub",
+  "name": "Byte Games — 50-in-1 Arcade & Puzzle Hub",
   "short_name": "Byte Games",
-  "description": "Byte Games: 43 classic puzzle, word, card, board, multiplayer, racing, and arcade games in one offline app (EN/TR).",
+  "description": "Byte Games: 50 classic puzzle, word, card, board, multiplayer, racing, cooking, tower defense, and arcade games in one offline app (EN/TR).",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",

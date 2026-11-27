@@ -1,9 +1,11 @@
 import { Storage } from '../storage.js';
 import { I18n } from '../i18n.js';
 
-// 4-Lane Highway Street Car Racing with Coins, Nitro Boost & Rival Traffic!
+// 4-Lane Highway Street Car Racing with Non-Overlapping Lane AI & Guaranteed Escape Corridors
 const LANES = [68, 138, 208, 278];
 const CAR_PALETTE = ['#3b82c4', '#f7c948', '#56c271', '#a579d6', '#f09349', '#eb6c8b'];
+const SAME_LANE_MIN_GAP = 112; // Center-to-center vertical gap so AI cars never overlap (car h=64 -> 48px bumper clearance)
+const CORRIDOR_BAND = 148;     // Vertical window across which all 4 lanes can NEVER be occupied simultaneously
 
 export class CarRacingGame {
   constructor({ hudEl, stageEl, toolbarEl, ui }) {
@@ -31,16 +33,16 @@ export class CarRacingGame {
 
   reset() {
     this.W = 346;
-    this.H = 480;
+    this.H = 450;
     this.laneIdx = 1;
-    this.player = { x: LANES[1], y: 392, w: 38, h: 66 };
+    this.player = { x: LANES[1], y: 382, w: 38, h: 64 };
     this.rivals = [];
     this.pickups = [];
     this.roadOffset = 0;
     this.score = 0;
-    this.baseSpeed = 270;
+    this.baseSpeed = 275;
     this.nitroTimer = 0;
-    this.spawnTimer = 0.4;
+    this.spawnTimer = 0.35;
     this.over = false;
     this.updateHUD();
   }
@@ -60,6 +62,111 @@ export class CarRacingGame {
   _onKey(e) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); this.shiftLane(-1); }
     else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); this.shiftLane(1); }
+  }
+
+  _canSpawnAt(lane, yPos) {
+    // 1. Check same-lane clearance so cars never spawn on top of or close to another car
+    for (const rv of this.rivals) {
+      if (rv.lane === lane && Math.abs(rv.y - yPos) < SAME_LANE_MIN_GAP + 28) {
+        return false;
+      }
+    }
+    // 2. Check across all 4 lanes near spawn band so at most 3 lanes (leaving >=1 wide escape lane) can ever be occupied
+    const occupiedLanes = new Set([lane]);
+    for (const rv of this.rivals) {
+      if (Math.abs(rv.y - yPos) < CORRIDOR_BAND + 35) {
+        occupiedLanes.add(rv.lane);
+      }
+    }
+    return occupiedLanes.size <= 3;
+  }
+
+  _spawnWave(speedMult) {
+    this.spawnTimer = Math.max(0.46, 0.92 - this.score * 0.00045) / speedMult;
+    const order = [0, 1, 2, 3];
+    for (let i = 3; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+
+    // Spawn 1 or 2 cars (never 4, and strictly verified against existing traffic)
+    const desired = Math.random() < 0.38 ? 2 : 1;
+    let spawned = 0;
+    const waveCruise = 108 + Math.random() * 24;
+
+    for (const lane of order) {
+      if (spawned >= desired) break;
+      const yPos = -80 - spawned * 46;
+      // Also ensure we leave at least 2 open lanes if traffic is dense near top
+      const nearTopLanes = new Set([lane]);
+      for (const rv of this.rivals) {
+        if (rv.y < 140) nearTopLanes.add(rv.lane);
+      }
+      if (nearTopLanes.size > 3) continue;
+
+      if (this._canSpawnAt(lane, yPos)) {
+        this.rivals.push({
+          lane,
+          x: LANES[lane],
+          y: yPos,
+          w: 38,
+          h: 64,
+          speed: waveCruise + (Math.random() - 0.5) * 10,
+          color: CAR_PALETTE[Math.floor(Math.random() * CAR_PALETTE.length)],
+        });
+        spawned++;
+      }
+    }
+
+    // Spawn coin or nitro in a free lane away from any rival car
+    if (Math.random() < 0.48) {
+      for (const lane of order) {
+        const px = LANES[lane];
+        const py = -54;
+        const blocked = this.rivals.some((rv) => rv.lane === lane && Math.abs(rv.y - py) < 76);
+        if (!blocked) {
+          this.pickups.push({
+            x: px,
+            y: py,
+            type: Math.random() < 0.2 ? 'nitro' : 'coin',
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  _enforceTrafficSafety() {
+    // 1. Same-lane car-following rule: trailing car never overlaps or phases into leading car
+    for (let lane = 0; lane < 4; lane++) {
+      const laneCars = this.rivals.filter((r) => r.lane === lane).sort((a, b) => b.y - a.y);
+      for (let i = 1; i < laneCars.length; i++) {
+        const ahead = laneCars[i - 1];
+        const behind = laneCars[i];
+        if (behind.y > ahead.y - SAME_LANE_MIN_GAP) {
+          behind.y = ahead.y - SAME_LANE_MIN_GAP;
+          // Higher .speed = slower downward screen drift, matching or staying behind the car ahead
+          behind.speed = Math.max(behind.speed, ahead.speed);
+        }
+      }
+    }
+
+    // 2. 4-Lane Anti-Blockade Guard: if 4 cars ever converge within CORRIDOR_BAND vertically, hold back the highest (trailing) car
+    const sorted = [...this.rivals].sort((a, b) => b.y - a.y);
+    for (const anchor of sorted) {
+      const inBand = this.rivals.filter((r) => Math.abs(r.y - anchor.y) < CORRIDOR_BAND);
+      const lanesInBand = new Set(inBand.map((r) => r.lane));
+      if (lanesInBand.size >= 4) {
+        // Pick the topmost (smallest y, furthest up screen) car in this band and hold it back to open an escape corridor
+        let topmost = inBand[0];
+        for (const r of inBand) {
+          if (r.y < topmost.y) topmost = r;
+        }
+        const othersMinY = Math.min(...inBand.filter((r) => r !== topmost).map((r) => r.y));
+        topmost.y = Math.min(topmost.y, othersMinY - CORRIDOR_BAND - 8);
+        topmost.speed = Math.max(topmost.speed, anchor.speed + 12);
+      }
+    }
   }
 
   _loop(now) {
@@ -84,33 +191,14 @@ export class CarRacingGame {
 
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
-      this.spawnTimer = Math.max(0.42, 0.95 - this.score * 0.0005) / speedMult;
-      // Spawn 1 to 2 rival cars leaving at least 1 clear lane
-      const avail = [0, 1, 2, 3];
-      for (let i = 3; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [avail[i], avail[j]] = [avail[j], avail[i]];
-      }
-      const cnt = Math.random() < 0.4 ? 2 : 1;
-      for (let i = 0; i < cnt; i++) {
-        this.rivals.push({
-          lane: avail[i],
-          x: LANES[avail[i]],
-          y: -80 - i * 35,
-          w: 38,
-          h: 64,
-          speed: 90 + Math.random() * 65,
-          color: CAR_PALETTE[Math.floor(Math.random() * CAR_PALETTE.length)],
-        });
-      }
-      if (Math.random() < 0.45) {
-        this.pickups.push({
-          x: LANES[avail[cnt]],
-          y: -50,
-          type: Math.random() < 0.22 ? 'nitro' : 'coin',
-        });
-      }
+      this._spawnWave(speedMult);
     }
+
+    // Update rival positions first, then enforce anti-overlap & corridor guarantees
+    for (const rv of this.rivals) {
+      rv.y += Math.max(55, roadSpeed - rv.speed) * dt;
+    }
+    this._enforceTrafficSafety();
 
     // Update pickups
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -131,16 +219,14 @@ export class CarRacingGame {
       }
     }
 
-    // Update rival cars
+    // Check player collisions & cleanup offscreen rivals
     for (let i = this.rivals.length - 1; i >= 0; i--) {
       const rv = this.rivals[i];
-      rv.y += (roadSpeed - rv.speed) * dt;
       const hit =
-        Math.abs(rv.x - this.player.x) < (rv.w + this.player.w) * 0.42 &&
-        Math.abs(rv.y - this.player.y) < (rv.h + this.player.h) * 0.43;
+        Math.abs(rv.x - this.player.x) < (rv.w + this.player.w) * 0.41 &&
+        Math.abs(rv.y - this.player.y) < (rv.h + this.player.h) * 0.42;
       if (hit) {
         if (this.nitroTimer > 0) {
-          // Nitro smashes rivals aside for bonus!
           this.score += 50;
           this.ui.sound?.merge(16);
           this.rivals.splice(i, 1);
@@ -150,7 +236,6 @@ export class CarRacingGame {
         const finalScore = Math.floor(this.score);
         Storage.setHighScore(this.id, finalScore);
         this.updateHUD();
-        this.ui.sound?.lose();
         this.ui.showResultModal({
           title: I18n.t('Kaza Yaptın!', 'Crash!'),
           subtitle: `${I18n.t('Skor', 'Score')}: ${finalScore} • ${I18n.t('Rekor', 'Best')}: ${Storage.getHighScore(this.id)}`,
@@ -159,7 +244,7 @@ export class CarRacingGame {
         });
         return;
       }
-      if (rv.y > this.H + 80) this.rivals.splice(i, 1);
+      if (rv.y > this.H + 90) this.rivals.splice(i, 1);
     }
 
     this.updateHUD();
@@ -168,50 +253,51 @@ export class CarRacingGame {
   _drawCar(ctx, x, y, w, h, color, isPlayer = false) {
     ctx.save();
     ctx.translate(x, y);
-    // Shadow
     ctx.fillStyle = 'rgba(0,0,0,0.32)';
     ctx.beginPath();
     ctx.roundRect(-w / 2 + 2, -h / 2 + 4, w, h, 9);
     ctx.fill();
-    // Wheels
+
     ctx.fillStyle = '#14171f';
     for (const [wx, wy] of [[-w / 2 - 3, -h / 3], [w / 2 - 2, -h / 3], [-w / 2 - 3, h / 4], [w / 2 - 2, h / 4]]) {
       ctx.fillRect(wx, wy, 5, 13);
     }
-    // Body
+
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.roundRect(-w / 2, -h / 2, w, h, 9);
     ctx.fill();
-    // Racing stripe for player
+
     if (isPlayer) {
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.fillRect(-3, -h / 2 + 2, 6, h - 4);
     }
-    // Windshield & rear glass
+
     ctx.fillStyle = '#1e2736';
     ctx.beginPath();
     ctx.roundRect(-w / 2 + 5, -h / 4, w - 10, 16, 4);
     ctx.roundRect(-w / 2 + 6, h / 6, w - 12, 11, 3);
     ctx.fill();
-    // Headlights
+
     ctx.fillStyle = '#fff59d';
     ctx.fillRect(-w / 2 + 4, -h / 2 + 1, 7, 4);
     ctx.fillRect(w / 2 - 11, -h / 2 + 1, 7, 4);
+
+    // Rear brake lights
+    ctx.fillStyle = '#ff5252';
+    ctx.fillRect(-w / 2 + 5, h / 2 - 4, 7, 3);
+    ctx.fillRect(w / 2 - 12, h / 2 - 4, 7, 3);
     ctx.restore();
   }
 
   _draw() {
     const ctx = this.ctx;
-    // Grass shoulders
     ctx.fillStyle = '#2c6e49';
     ctx.fillRect(0, 0, this.W, this.H);
 
-    // Asphalt highway
     ctx.fillStyle = '#282d38';
     ctx.fillRect(22, 0, this.W - 44, this.H);
 
-    // Red/White Racing Curbs
     for (let y = -48 + this.roadOffset; y < this.H + 48; y += 24) {
       const isRed = Math.floor((y - this.roadOffset) / 24) % 2 === 0;
       ctx.fillStyle = isRed ? '#e05a5a' : '#f4f6f9';
@@ -219,7 +305,6 @@ export class CarRacingGame {
       ctx.fillRect(this.W - 24, y, 8, 24);
     }
 
-    // Lane dividers
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 2.5;
     ctx.setLineDash([20, 28]);
@@ -232,7 +317,6 @@ export class CarRacingGame {
     }
     ctx.setLineDash([]);
 
-    // Pickups
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const pk of this.pickups) {
@@ -245,16 +329,14 @@ export class CarRacingGame {
       ctx.fillText(pk.type === 'nitro' ? '⚡' : '$', pk.x, pk.y + 1);
     }
 
-    // Rival cars
     for (const rv of this.rivals) {
       this._drawCar(ctx, rv.x, rv.y, rv.w, rv.h, rv.color, false);
     }
 
-    // Player car + Nitro flame
     if (this.nitroTimer > 0) {
       ctx.fillStyle = '#3aa8db';
       ctx.beginPath();
-      ctx.arc(this.player.x, this.player.y + 42, 9 + Math.random() * 5, 0, Math.PI * 2);
+      ctx.arc(this.player.x, this.player.y + 40, 9 + Math.random() * 5, 0, Math.PI * 2);
       ctx.fill();
     }
     this._drawCar(ctx, this.player.x, this.player.y, this.player.w, this.player.h, '#e04f4f', true);

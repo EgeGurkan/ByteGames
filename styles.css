@@ -3018,3 +3018,654 @@ html, body {
   pointer-events: none;
   z-index: 8;
 }
+
+/* =========================================================
+   Compact Search Bar Under Categories
+   ========================================================= */
+.search-bar-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  flex-shrink: 0;
+  margin-top: -4px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--text-muted);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 32px 0 33px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.search-input::placeholder {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-clear {
+  position: absolute;
+  right: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.empty-search-state {
+  text-align: center;
+  padding: 26px 14px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: var(--card-bg);
+  border: 1.5px dashed var(--border);
+  border-radius: 16px;
+}
+
+/* =========================================================
+   Kelime Avı 60s (4x4 Boggle Word Rush)
+   ========================================================= */
+@keyframes pulseDanger {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(224, 90, 90, 0.45); }
+  50% { transform: scale(1.06); box-shadow: 0 0 0 6px rgba(224, 90, 90, 0); }
+}
+
+.hud-pill.timer-urgent {
+  background: var(--danger) !important;
+  border-color: var(--danger) !important;
+  animation: pulseDanger 0.55s infinite;
+}
+
+.hud-pill.timer-urgent .hud-label,
+.hud-pill.timer-urgent .hud-value {
+  color: #ffffff !important;
+}
+
+.wh-wrap {
+  width: 100%;
+  max-width: 360px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.wh-found-box {
+  width: 100%;
+  min-height: 46px;
+  max-height: 62px;
+  overflow-y: auto;
+  background: var(--card-bg);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 6px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 5px;
+}
+
+.wh-found-empty {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin: auto;
+}
+
+.wh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.wh-chip b {
+  color: var(--accent);
+  font-size: 0.68rem;
+}
+
+.wh-live-bar {
+  min-height: 36px;
+  padding: 5px 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  font-size: 1.12rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 136px;
+  transition: background-color 0.14s ease, transform 0.14s ease, border-color 0.14s ease;
+}
+
+.wh-live-bar.ok {
+  background: var(--success);
+  border-color: var(--success);
+  color: #ffffff;
+  transform: scale(1.05);
+}
+
+.wh-live-bar.dup {
+  background: #d99b1e;
+  border-color: #d99b1e;
+  color: #ffffff;
+}
+
+.wh-live-bar.bad {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.wh-board-stage {
+  position: relative;
+  width: min(100%, 326px);
+  aspect-ratio: 1 / 1;
+  background: var(--surface-2);
+  border-radius: 20px;
+  padding: 10px;
+  box-shadow: var(--shadow);
+  touch-action: none;
+}
+
+.wh-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.wh-grid {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 9px;
+  z-index: 3;
+}
+
+.wh-tile {
+  border-radius: 14px;
+  background: var(--card-bg);
+  border: 2px solid var(--border);
+  box-shadow: 0 4px 0 var(--border), 0 5px 10px rgba(0, 0, 0, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.68rem;
+  font-weight: 900;
+  color: var(--text);
+  user-select: none;
+  transition: transform 0.1s ease, background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.wh-tile.sel {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 70%, #000);
+  transform: scale(0.93);
+}
+
+.wh-tile.hint {
+  border-color: #f7c948;
+  box-shadow: 0 0 0 3px rgba(247, 201, 72, 0.45);
+}
+
+/* =========================================================
+   Byte FastFood Kitchen Rush
+   ========================================================= */
+.ff-wrap {
+  width: 100%;
+  max-width: 372px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 2px 0;
+}
+
+.ff-orders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ff-ticket {
+  background: var(--card-bg);
+  border: 1.5px solid var(--border);
+  border-radius: 13px;
+  padding: 6px 6px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ff-ticket.ready-match {
+  border-color: var(--success);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--success) 32%, transparent);
+  transform: translateY(-1px);
+}
+
+.ff-ticket-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.ff-price {
+  color: var(--success);
+}
+
+.ff-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 26px;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+}
+
+.ff-bar-bg {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.ff-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.15s linear, background-color 0.2s ease;
+}
+
+.ff-counter {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 15px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ff-bag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-height: 34px;
+  font-size: 1.22rem;
+}
+
+.ff-bag-empty {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ff-counter-btns {
+  display: flex;
+  gap: 5px;
+}
+
+.ff-btn-clear {
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 6px 9px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ff-btn-serve {
+  border: none;
+  background: var(--success);
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 6px 11px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ff-stations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.ff-station {
+  background: var(--card-bg);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.ff-station:active {
+  transform: scale(0.96);
+}
+
+.ff-station.cooking {
+  border-color: #f7c948;
+}
+
+.ff-station.cooked {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 13%, var(--card-bg));
+}
+
+.ff-station.burned {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--card-bg));
+}
+
+.ff-st-emo {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.ff-st-name {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--text);
+  text-align: center;
+}
+
+.ff-st-state {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+/* =========================================================
+   Coin Flip (3D Metallic Coin) & Rock-Paper-Scissors
+   ========================================================= */
+.cf-wrap, .rps-wrap {
+  width: 100%;
+  max-width: 360px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  gap: 10px;
+}
+
+.cf-scene {
+  width: 154px;
+  height: 154px;
+  perspective: 700px;
+  cursor: pointer;
+}
+
+.cf-coin {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 1.05s cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+
+.cf-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 6px solid #e3b341;
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.35), 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+
+.cf-heads {
+  background: radial-gradient(circle at 35% 30%, #ffe699, #d99b26 70%, #a67011);
+  color: #3d2800;
+}
+
+.cf-tails {
+  background: radial-gradient(circle at 35% 30%, #f0f4f8, #9aa8b8 72%, #687687);
+  border-color: #b8c4d0;
+  color: #1e2733;
+  transform: rotateY(180deg);
+}
+
+.cf-face-icon {
+  font-size: 2.3rem;
+  line-height: 1;
+}
+
+.cf-face-lbl {
+  margin-top: 4px;
+  font-size: 0.95rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.cf-picks {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+
+.cf-pick-btn {
+  flex: 1;
+  padding: 11px 10px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+
+.cf-pick-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cf-history {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  min-height: 26px;
+}
+
+.cf-hist-dot {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.rps-arena {
+  width: 100%;
+  background: var(--card-bg);
+  border: 1.5px solid var(--border);
+  border-radius: 20px;
+  padding: 18px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  box-shadow: var(--shadow);
+}
+
+.rps-fighter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.rps-hand {
+  font-size: 3.3rem;
+  line-height: 1;
+  transition: transform 0.18s ease;
+}
+
+.rps-hand.shake {
+  animation: rpsShake 0.36s ease-in-out 2;
+}
+
+@keyframes rpsShake {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px) scale(1.08); }
+}
+
+.rps-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  width: 100%;
+}
+
+.rps-btn {
+  padding: 12px 6px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.8rem;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.rps-btn:hover {
+  border-color: var(--accent);
+}
+
+.rps-btn:active {
+  transform: scale(0.94);
+}
+
+.rps-btn span:first-child {
+  font-size: 1.9rem;
+}
+
+/* =========================================================
+   Prism Tower Defense Dock
+   ========================================================= */
+.ptd-wrap {
+  width: 100%;
+  max-width: 364px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ptd-dock {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ptd-btn {
+  background: var(--card-bg);
+  border: 1.5px solid var(--border);
+  border-radius: 11px;
+  padding: 5px 2px;
+  color: var(--text);
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.ptd-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ptd-btn.pulse-ready {
+  border-color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.16);
+}

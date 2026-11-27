@@ -104,4 +104,35 @@ export const Sound = {
     });
     this.vibrate([40, 50, 60]);
   },
+
+  countdownTick(secLeft = 10) {
+    // Crisp, clean mechanical stopwatch "tik - tik - tik" once per second (no eerie music)
+    const f = secLeft % 2 === 0 ? 1180 : 980;
+    playTone(f, 0.028, 'triangle', 0.13, 0, f * 0.65);
+    this.vibrate(10);
+  },
+
+  timeUp() {
+    playTone(784.0, 0.09, 'triangle', 0.12, 0);
+    playTone(587.33, 0.16, 'triangle', 0.12, 0.1);
+    this.vibrate([25, 30, 35]);
+  },
+
+  coinFlip() {
+    playTone(1318.5, 0.09, 'sine', 0.11, 0, 1760);
+    playTone(2093.0, 0.18, 'triangle', 0.09, 0.05, 2637);
+    this.vibrate(15);
+  },
+
+  powerup(isDebuff = false) {
+    if (isDebuff) {
+      playTone(340, 0.11, 'sawtooth', 0.09, 0, 210);
+      playTone(230, 0.14, 'sawtooth', 0.09, 0.09, 155);
+      this.vibrate([25, 30, 25]);
+    } else {
+      playTone(523.25, 0.08, 'triangle', 0.11, 0, 659.25);
+      playTone(783.99, 0.12, 'triangle', 0.12, 0.07, 1046.5);
+      this.vibrate(16);
+    }
+  },
 };

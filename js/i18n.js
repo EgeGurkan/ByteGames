@@ -46,6 +46,15 @@ const HUD_DICT_TR_TO_EN = {
   'DENEME': 'TRIES',
   'HAK': 'LEFT',
   'HIZ': 'SPEED',
+  'ALTIN': 'COINS',
+  'KASA': 'CASH',
+  'YAZI': 'HEADS',
+  'TURA': 'TAILS',
+  'DALGA': 'WAVE',
+  'ENERJİ': 'ENERGY',
+  'SEN': 'YOU',
+  '1. OYUNCU': 'PLAYER 1',
+  '2. OYUNCU': 'PLAYER 2',
 };
 
 const BTN_DICT_TR_TO_EN = {

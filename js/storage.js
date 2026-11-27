@@ -118,4 +118,12 @@ export const Storage = {
   setSoundEnabled(enabled) {
     this.set('sound_enabled', !!enabled);
   },
+
+  getLang() {
+    return this.get('lang', 'tr');
+  },
+
+  setLang(lang) {
+    this.set('lang', lang === 'en' ? 'en' : 'tr');
+  },
 };

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'byte-games-v8';
+const CACHE_NAME = 'byte-games-v12';
 const ASSETS = [
   './',
   './index.html',

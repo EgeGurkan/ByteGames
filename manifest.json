@@ -1,7 +1,7 @@
 {
-  "name": "Byte Games — 5'li Oyun Paketi",
+  "name": "Byte Games — 43-in-1 Arcade & Puzzle Hub",
   "short_name": "Byte Games",
-  "description": "Byte Games: 1010!, 2048, Mayın Tarlası, Solitaire ve Sudoku tek pakette.",
+  "description": "Byte Games: 43 classic puzzle, word, card, board, multiplayer, racing, and arcade games in one offline app (EN/TR).",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",

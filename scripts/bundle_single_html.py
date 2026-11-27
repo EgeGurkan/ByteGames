@@ -15,6 +15,7 @@ OLD_STANDALONE = os.path.join(ROOT, "byte-games-standalone.html")
 
 JS_ORDER = [
     "js/storage.js",
+    "js/i18n.js",
     "js/audio.js",
     "js/themes.js",
     "js/games/game1010.js",
@@ -22,6 +23,44 @@ JS_ORDER = [
     "js/games/minesweeper.js",
     "js/games/solitaire.js",
     "js/games/sudoku.js",
+    "js/games/flappy.js",
+    "js/games/bounce.js",
+    "js/games/flicker.js",
+    "js/games/tetris.js",
+    "js/games/pacman.js",
+    "js/games/pinball.js",
+    "js/games/blackjack.js",
+    "js/games/spider.js",
+    "js/games/freecell.js",
+    "js/games/mahjong.js",
+    "js/games/okey.js",
+    "js/games/okey101.js",
+    "js/games/chess.js",
+    "js/games/snake.js",
+    "js/games/helixdrop.js",
+    "js/games/fruitslicer.js",
+    "js/games/tower.js",
+    "js/games/sandfall.js",
+    "js/games/pingpong.js",
+    "js/games/watersort.js",
+    "js/games/soundmemory.js",
+    "js/games/hangman.js",
+    "js/games/tictactoe.js",
+    "js/games/uno.js",
+    "js/games/checkers.js",
+    "js/games/backgammon.js",
+    "js/games/soccerpool.js",
+    "js/games/pool.js",
+    "js/games/pool3ball.js",
+    "js/games/wordfinder.js",
+    "js/games/wordguess.js",
+    "js/games/blockfill.js",
+    "js/games/colorlink.js",
+    "js/games/shikaku.js",
+    "js/games/brickbreaker.js",
+    "js/games/paddlebreaker.js",
+    "js/games/carracing.js",
+    "js/games/trafficjam.js",
     "js/app.js",
 ]
 
@@ -92,8 +131,9 @@ def build_universal_index():
       </div>
 
       <div class="top-bar-right">
-        <button id="btn-sound" class="icon-circle-btn" aria-label="Ses Efektleri" title="Ses Efektleri"></button>
-        <button id="btn-rules" class="icon-circle-btn hidden" aria-label="Oyun Kuralları" title="Kurallar">
+        <button id="btn-lang" class="icon-circle-btn lang-btn" type="button" aria-label="Dil / Language">TR</button>
+        <button id="btn-sound" class="icon-circle-btn" type="button" aria-label="Ses Efektleri" title="Ses Efektleri"></button>
+        <button id="btn-rules" class="icon-circle-btn hidden" type="button" aria-label="Oyun Kuralları" title="Kurallar">
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"/>
             <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>

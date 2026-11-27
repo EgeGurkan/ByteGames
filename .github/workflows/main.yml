@@ -1,0 +1,125 @@
+name: Build Byte Games Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Byte Games APK & AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Generate Byte Games All-in-One Icons
+        run: python3 scripts/generate_icons.py
+
+      - name: Install NPM Dependencies & Prepare Web Bundle (www)
+        run: |
+          npm install
+          npm run build:web
+
+      - name: Initialize & Sync Capacitor Android Project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          else
+            npx cap sync android
+          fi
+
+      - name: Configure Portrait Orientation & Generate Android Adaptive Icons
+        run: |
+          # Lock MainActivity to portrait orientation in AndroidManifest.xml
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ] && ! grep -q 'android:screenOrientation' "$MANIFEST"; then
+            sed -i 's/<activity/<activity android:screenOrientation="portrait"/' "$MANIFEST"
+          fi
+          # Generate all Android mipmap launcher icons, adaptive icons & splash screens from ./assets
+          npx @capacitor/assets generate --android --iconBackgroundColor '#161b2a' --splashBackgroundColor '#161b2a'
+          npx cap sync android
+
+      - name: Build Debug & Release APKs + AAB with Gradle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon
+
+      - name: Sign Release APK (Installable on Any Android Device)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/Byte-Games-debug.apk
+
+          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
+            cp android/app/build/outputs/bundle/release/app-release.aab dist-apk/Byte-Games-release.aab
+          fi
+
+          # Use repository secrets if provided, otherwise generate a valid self-signed release keystore
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > release.keystore
+            KS_PASS="$KEYSTORE_PASSWORD"
+            K_ALIAS="$KEY_ALIAS"
+            K_PASS="$KEY_PASSWORD"
+          else
+            keytool -genkeypair -v \
+              -keystore release.keystore \
+              -alias bytegames \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass bytegames123 \
+              -keypass bytegames123 \
+              -dname "CN=Byte Games, OU=Games, O=ByteGames, L=Istanbul, S=Istanbul, C=TR"
+            KS_PASS="bytegames123"
+            K_ALIAS="bytegames"
+            K_PASS="bytegames123"
+          fi
+
+          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="dist-apk/Byte-Games-aligned.apk"
+          SIGNED_APK="dist-apk/Byte-Games-release-signed.apk"
+
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "$K_ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$K_PASS" \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+          rm -f "$ALIGNED_APK" release.keystore
+
+      - name: Upload Byte Games APK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Byte-Games-Android-APK
+          path: |
+            dist-apk/Byte-Games-release-signed.apk
+            dist-apk/Byte-Games-debug.apk
+            dist-apk/Byte-Games-release.aab
+          retention-days: 30

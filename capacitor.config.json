@@ -1,0 +1,12 @@
+{
+  "appId": "com.bytegames.app",
+  "appName": "Byte Games",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#161b2a",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

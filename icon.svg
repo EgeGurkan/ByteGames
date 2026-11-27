@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e2538"/>
+      <stop offset="50%" stop-color="#151a28"/>
+      <stop offset="100%" stop-color="#0d1019"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7fa1db" stop-opacity="0.6"/>
+      <stop offset="50%" stop-color="#ff8585" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#ffb142" stop-opacity="0.6"/>
+    </linearGradient>
+    <linearGradient id="tileBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7fa1db"/>
+      <stop offset="100%" stop-color="#5273ab"/>
+    </linearGradient>
+    <linearGradient id="tileCoral" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff8585"/>
+      <stop offset="100%" stop-color="#de5454"/>
+    </linearGradient>
+    <linearGradient id="tileOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffb347"/>
+      <stop offset="100%" stop-color="#e57c1e"/>
+    </linearGradient>
+    <linearGradient id="tileGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5fd991"/>
+      <stop offset="100%" stop-color="#339c5d"/>
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#283147"/>
+      <stop offset="100%" stop-color="#181d2b"/>
+    </linearGradient>
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+    <filter id="coreShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#000000" flood-opacity="0.58"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Rounded Squircle Background -->
+  <rect x="24" y="24" width="976" height="976" rx="224" fill="url(#bgGrad)"/>
+  <rect x="30" y="30" width="964" height="964" rx="218" fill="none" stroke="url(#rimGrad)" stroke-width="10"/>
+
+  <!-- TOP-LEFT QUADRANT: 2048 -->
+  <g filter="url(#dropShadow)">
+    <rect x="132" y="132" width="344" height="344" rx="78" fill="url(#tileOrange)"/>
+    <rect x="132" y="132" width="344" height="344" rx="78" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="6"/>
+    <text x="292" y="318" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="104" font-weight="900" fill="#ffffff" letter-spacing="-3">2048</text>
+  </g>
+
+  <!-- TOP-RIGHT QUADRANT: Solitaire -->
+  <g filter="url(#dropShadow)">
+    <rect x="548" y="132" width="344" height="344" rx="78" fill="url(#tileCoral)"/>
+    <rect x="548" y="132" width="344" height="344" rx="78" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="6"/>
+    <rect x="664" y="186" width="134" height="190" rx="22" fill="#ffffff" fill-opacity="0.96"/>
+    <path d="M731 236 L768 281 L731 326 L694 281 Z" fill="#de5454"/>
+    <text x="686" y="222" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="900" fill="#de5454">A</text>
+  </g>
+
+  <!-- BOTTOM-LEFT QUADRANT: Minesweeper -->
+  <g filter="url(#dropShadow)">
+    <rect x="132" y="548" width="344" height="344" rx="78" fill="url(#tileBlue)"/>
+    <rect x="132" y="548" width="344" height="344" rx="78" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="6"/>
+    <rect x="234" y="638" width="18" height="174" rx="9" fill="#ffffff"/>
+    <path d="M252 642 L366 682 L252 728 Z" fill="#ffffff"/>
+    <rect x="214" y="800" width="58" height="16" rx="8" fill="#ffffff" fill-opacity="0.88"/>
+  </g>
+
+  <!-- BOTTOM-RIGHT QUADRANT: Sudoku -->
+  <g filter="url(#dropShadow)">
+    <rect x="548" y="548" width="344" height="344" rx="78" fill="url(#tileGreen)"/>
+    <rect x="548" y="548" width="344" height="344" rx="78" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="6"/>
+    <circle cx="684" cy="684" r="42" fill="#ffffff" fill-opacity="0.32"/>
+    <circle cx="786" cy="684" r="42" fill="#ffffff" fill-opacity="0.96"/>
+    <text x="786" y="701" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="50" font-weight="900" fill="#29854d">9</text>
+    <circle cx="684" cy="786" r="42" fill="#ffffff" fill-opacity="0.96"/>
+    <text x="684" y="803" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="50" font-weight="900" fill="#29854d">5</text>
+    <circle cx="786" cy="786" r="42" fill="#ffffff" fill-opacity="0.32"/>
+  </g>
+
+  <!-- CENTER OVERLAY: 1010! Polyomino Core Emblem -->
+  <g filter="url(#coreShadow)">
+    <rect x="382" y="382" width="260" height="260" rx="66" fill="url(#coreGrad)" stroke="#ffffff" stroke-width="10"/>
+    <rect x="430" y="430" width="48" height="48" rx="11" fill="#f7c948"/>
+    <rect x="488" y="430" width="48" height="48" rx="11" fill="#f09349"/>
+    <rect x="546" y="430" width="48" height="48" rx="11" fill="#eb6c8b" fill-opacity="0.25"/>
+
+    <rect x="430" y="488" width="48" height="48" rx="11" fill="#54b7e0"/>
+    <rect x="488" y="488" width="48" height="48" rx="11" fill="#8fd14f"/>
+    <rect x="546" y="488" width="48" height="48" rx="11" fill="#eb6c8b"/>
+
+    <rect x="430" y="546" width="48" height="48" rx="11" fill="#7986cb"/>
+    <rect x="488" y="546" width="48" height="48" rx="11" fill="#4ecdc4"/>
+    <rect x="546" y="546" width="48" height="48" rx="11" fill="#f7c948"/>
+  </g>
+</svg>

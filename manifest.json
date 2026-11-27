@@ -1,0 +1,30 @@
+{
+  "name": "Byte Games — 5'li Oyun Paketi",
+  "short_name": "Byte Games",
+  "description": "Byte Games: 1010!, 2048, Mayın Tarlası, Solitaire ve Sudoku tek pakette.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#161b2a",
+  "theme_color": "#6f8ec4",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

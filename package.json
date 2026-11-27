@@ -1,0 +1,22 @@
+{
+  "name": "byte-games",
+  "version": "1.0.0",
+  "description": "Byte Games — 5'li Klasik Bulmaca Oyun Paketi (1010!, 2048, Mayın Tarlası, Solitaire, Sudoku)",
+  "private": true,
+  "scripts": {
+    "icons": "python scripts/generate_icons.py",
+    "build:web": "node scripts/prepare-www.js",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npm run build:web && npx cap sync android",
+    "cap:assets": "npx @capacitor/assets generate --android --iconBackgroundColor '#161b2a' --splashBackgroundColor '#161b2a'",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.2.0"
+  }
+}

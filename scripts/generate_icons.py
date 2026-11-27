@@ -222,7 +222,9 @@ def build_emblem_canvas(size, include_bg=True, safe_scale=1.0):
 
 def main():
     print("Generating Byte Games PNG assets...")
-    build_emblem_canvas(1024, include_bg=True, safe_scale=1.0).save(os.path.join(OUT_DIR, "icon.png"))
+    icon_1024 = build_emblem_canvas(1024, include_bg=True, safe_scale=1.0)
+    icon_1024.save(os.path.join(OUT_DIR, "icon.png"))
+    icon_1024.save(os.path.join(OUT_DIR, "icon-only.png"))
     build_emblem_canvas(512, include_bg=True, safe_scale=1.0).save(os.path.join(OUT_DIR, "icon-512.png"))
     build_emblem_canvas(192, include_bg=True, safe_scale=1.0).save(os.path.join(OUT_DIR, "icon-192.png"))
     build_emblem_canvas(1024, include_bg=False, safe_scale=0.72).save(os.path.join(OUT_DIR, "icon-foreground.png"))
@@ -241,6 +243,7 @@ def main():
             if src_row[x * 4 + 3] > 0:
                 dst_row[(ox + x) * 4 : (ox + x + 1) * 4] = src_row[x * 4 : (x + 1) * 4]
     splash.save(os.path.join(OUT_DIR, "splash.png"))
+    splash.save(os.path.join(OUT_DIR, "splash-dark.png"))
     print("All Byte Games PNG assets generated in:", OUT_DIR)
 
 

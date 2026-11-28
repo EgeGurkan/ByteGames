@@ -39,25 +39,63 @@ function mjBuildLayout(count) {
   for (let r = 1; r < 5; r++) for (let c = 1; c < 5; c++) coords.push({ x: c, y: r, z: 1 });
   for (let r = 1; r < 5; r++) for (let c = 2; c < 5; c++) coords.push({ x: c - 0.5, y: r, z: 2 });
   for (let r = 2; r < 4; r++) for (let c = 1; c < 5; c++) coords.push({ x: c, y: r, z: 3 });
-  const chosen = coords.slice(0, count);
-  const pairCount = Math.floor(chosen.length / 2);
-  const pool = [];
-  for (let i = 0; i < pairCount; i++) {
-    const sym = MJ_SYMBOLS[i % MJ_SYMBOLS.length];
-    pool.push(sym, sym);
+  const chosen = coords.slice(0, count - (count % 2));
+  const make = (syms) =>
+    chosen.map((pos, idx) => ({ id: idx, x: pos.x, y: pos.y, z: pos.z, sym: syms[idx], removed: false }));
+
+  // Pair symbols in a random order (each symbol is used twice)
+  const pairCount = chosen.length / 2;
+  const pairSyms = [];
+  for (let i = 0; i < pairCount; i++) pairSyms.push(MJ_SYMBOLS[i % MJ_SYMBOLS.length]);
+  for (let i = pairSyms.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pairSyms[i], pairSyms[j]] = [pairSyms[j], pairSyms[i]];
   }
+
+  // Guarantee a solvable deal: remove random pairs of free tiles from the full layout and give
+  // each removed pair the same symbol. Playing those removals in reverse order solves the board.
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const tiles = make([]);
+    let ok = true;
+    for (let k = 0; k < pairCount; k++) {
+      const free = tiles.filter((t) => !t.removed && mjIsFree(t, tiles));
+      if (free.length < 2) { ok = false; break; }
+      const a = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+      const b = free[Math.floor(Math.random() * free.length)];
+      a.sym = pairSyms[k];
+      b.sym = pairSyms[k];
+      a.removed = true;
+      b.removed = true;
+    }
+    if (ok) {
+      tiles.forEach((t) => { t.removed = false; });
+      return tiles;
+    }
+  }
+  // Fallback: plain random deal
+  const pool = pairSyms.flatMap((sym) => [sym, sym]);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return chosen.slice(0, pairCount * 2).map((pos, idx) => ({
-    id: idx,
-    x: pos.x,
-    y: pos.y,
-    z: pos.z,
-    sym: pool[idx],
-    removed: false,
-  }));
+  return make(pool);
+}
+
+// A tile is free when nothing lies on top of it and at least one of its left/right sides is open.
+function mjIsFree(tile, tiles) {
+  if (tile.removed) return false;
+  const active = tiles.filter((t) => !t.removed && t.id !== tile.id);
+  const covered = active.some(
+    (o) => o.z > tile.z && Math.abs(o.x - tile.x) < 0.9 && Math.abs(o.y - tile.y) < 0.9
+  );
+  if (covered) return false;
+  const leftBlocked = active.some(
+    (o) => o.z === tile.z && Math.abs(o.y - tile.y) < 0.6 && o.x < tile.x && tile.x - o.x <= 1.05
+  );
+  const rightBlocked = active.some(
+    (o) => o.z === tile.z && Math.abs(o.y - tile.y) < 0.6 && o.x > tile.x && o.x - tile.x <= 1.05
+  );
+  return !(leftBlocked && rightBlocked);
 }
 
 export class MahjongGame {
@@ -107,21 +145,7 @@ export class MahjongGame {
   }
 
   isFree(tile) {
-    if (tile.removed) return false;
-    const active = this.state.tiles.filter((t) => !t.removed && t.id !== tile.id);
-    // Blocked from above?
-    const covered = active.some(
-      (o) => o.z > tile.z && Math.abs(o.x - tile.x) < 0.9 && Math.abs(o.y - tile.y) < 0.9
-    );
-    if (covered) return false;
-    // Blocked on BOTH left and right on same layer?
-    const leftBlocked = active.some(
-      (o) => o.z === tile.z && Math.abs(o.y - tile.y) < 0.6 && o.x < tile.x && tile.x - o.x <= 1.05
-    );
-    const rightBlocked = active.some(
-      (o) => o.z === tile.z && Math.abs(o.y - tile.y) < 0.6 && o.x > tile.x && o.x - tile.x <= 1.05
-    );
-    return !(leftBlocked && rightBlocked);
+    return mjIsFree(tile, this.state.tiles);
   }
 
   tapTile(id) {

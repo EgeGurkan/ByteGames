@@ -382,8 +382,8 @@ const GAMES = [
       <circle cx="14" cy="14" r="5" fill="currentColor"/>
       <path d="M9 12L4 8M9 14H3M9 16L4 20M19 12l5-4M19 14h6M19 16l5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
     </svg>`,
-    rules: ['Aynı türden K → A tam seri oluştuğunda otomatik toplanır. 8 seri tamamla.'],
-    rulesEn: ['Complete same-suit K → A sequences to clear them; clear all 8 runs to win.'],
+    rules: ['Bir kartı, değeri bir büyük olan herhangi bir kartın üzerine koyabilirsin (tür/renk fark etmez).', 'Grup halinde yalnızca AYNI TÜRDEN sıralı kartlar taşınabilir (ör. 9♥ 8♥ 7♥). Karışık türdeki diziler tek tek taşınır.', 'Boş sütuna her kart konabilir. Aynı türden K → A tam seri otomatik toplanır; 8 seri tamamla.', 'Desteden dağıtmak için hiçbir sütun boş olmamalı.'],
+    rulesEn: ['Any card can go on a card one rank higher, regardless of suit.', 'Only runs of the SAME suit (e.g. 9♥ 8♥ 7♥) move as a group; mixed-suit runs move card by card.', 'Any card may go into an empty column. Complete same-suit K → A runs are cleared; clear all 8 to win.', 'You cannot deal from the stock while a column is empty.'],
   },
   {
     id: 'freecell',
@@ -416,8 +416,8 @@ const GAMES = [
       <rect x="3" y="3" width="22" height="22" rx="6" fill="currentColor"/>
       <text x="14" y="18.2" text-anchor="middle" font-size="11.5" font-weight="900" fill="var(--bg)">21</text>
     </svg>`,
-    rules: ['21’i geçmeden kasayı yen. Kasa 17’de durur, doğal Blackjack 3:2 öder.'],
-    rulesEn: ['Get closer to 21 than the dealer without going over. Dealer stands on 17.'],
+    rules: ['21’i geçmeden kasadan yüksek ele ulaş. Kasa 17’de durur; Blackjack 3:2 öder.', 'Kasa Blackjack yaparsa el hemen biter. İlk iki kartla 2× Katla; aynı değerdeki iki kartı Böl (As bölününce her ele 1 kart).'],
+    rulesEn: ['Beat the dealer without going over 21. Dealer stands on 17; Blackjack pays 3:2.', 'A dealer Blackjack ends the hand at once. Double on your first two cards; Split equal-value pairs (split Aces get one card each).'],
   },
   {
     id: 'uno',
@@ -433,8 +433,8 @@ const GAMES = [
       <rect x="10" y="4" width="14" height="20" rx="3.5" fill="#3b82c4" transform="rotate(8 17 14)"/>
       <text x="17" y="17.5" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff">+4</text>
     </svg>`,
-    rules: ['Ortadaki kartın rengine veya sembolüne uyan kartı at; ilk bitiren kazanır.'],
-    rulesEn: ['Play a card matching the active color or symbol; first player with 0 cards wins.'],
+    rules: ['Ortadaki kartın rengine veya sembolüne uyan kartı at; ilk bitiren kazanır.', 'Uyan kartın yoksa 1 kart çek; çektiğin kart uyuyorsa hemen oynayabilir ya da PAS diyebilirsin.', '+4 yalnızca elinde aktif renkte kart yokken oynanabilir.'],
+    rulesEn: ['Play a card matching the active color or symbol; first player with 0 cards wins.', 'If you cannot play, draw 1; if it fits you may play it at once or PASS.', 'Wild +4 may only be played when you hold no card of the active color.'],
   },
   {
     id: 'okey',
@@ -450,8 +450,8 @@ const GAMES = [
       <text x="14" y="15.5" text-anchor="middle" font-size="10.5" font-weight="900" fill="var(--danger)">13</text>
       <circle cx="14" cy="20.5" r="2.2" fill="var(--danger)"/>
     </svg>`,
-    rules: ['Üstten 1-4 oyuncu seçebilirsin. 14 taşı per ve serilerle dizip 15. taşı seçerek Bitir!'],
-    rulesEn: ['Supports 1–4 human players + AI. Arrange 14 tiles into valid sets and runs to win!'],
+    rules: ['Üstten 1-4 oyuncu seçebilirsin. 14 taşı per (aynı sayı, farklı renk) ve serilerle (aynı renk ardışık; 12-13-1 geçerli, 13-1-2 geçersiz) dizip 15. taşı seçerek Bitir!', 'Okey taşı (göstergenin bir fazlası) joker olarak her taşın yerine geçer; sahte okey okey taşının değerini alır. 7 çift ile de bitirebilirsin.'],
+    rulesEn: ['Supports 1–4 human players + AI. Arrange 14 tiles into sets and runs (12-13-1 is valid, 13-1-2 is not) and pick a 15th tile to finish.', 'The okey tile (indicator + 1) is a joker; false jokers play as the okey tile. Seven pairs also wins.'],
   },
   {
     id: 'okey101',
@@ -466,8 +466,8 @@ const GAMES = [
       <rect x="3" y="4" width="22" height="20" rx="4" fill="currentColor"/>
       <text x="14" y="17.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="var(--bg)">101</text>
     </svg>`,
-    rules: ['Geçerli per/serilerinin toplamı 101+ olduğunda El Aç (101+) ile taşları masaya indir.'],
-    rulesEn: ['Once your valid runs/sets total 101+ points, open your hand onto the table.'],
+    rules: ['Elini açmak için per/serilerin toplamı en az 101 olmalı veya 5 çiftin olmalı. Okey taşı joker sayılır.', 'Açtıktan sonra yeni per indirebilir veya seçtiğin taşı yerdeki perlere İşle’yebilirsin. Yandan taş, ancak aynı elde kullanılacaksa alınır.', 'Son taşını yere atan biter (-101). Açmayanlar +202, açanlar elde kalan taş toplamı kadar ceza alır.'],
+    rulesEn: ['Open with melds worth 101+ points or with 5 pairs. The okey tile is a joker.', 'After opening, lay new melds or attach tiles to melds on the table. A side tile may only be taken if you use it that turn.', 'Discarding your last tile wins (-101). Unopened players get +202, opened players the sum of their remaining tiles.'],
   },
   {
     id: 'chess',
@@ -482,8 +482,8 @@ const GAMES = [
     icon: `<svg viewBox="0 0 28 28" width="30" height="30">
       <text x="14" y="21" text-anchor="middle" font-size="21" fill="currentColor">♞</text>
     </svg>`,
-    rules: ['Üstten vs AI veya 2 Kişilik seç. Karşı şahı mat ettiğinde kazanırsın.'],
-    rulesEn: ['Toggle vs AI or 2 Players in the top bar. Checkmate the opposing King to win.'],
+    rules: ['Üstten vs AI veya 2 Kişilik seç. Karşı şahı mat ettiğinde kazanırsın.', 'Rok (kısa/uzun), geçerken alma ve piyon terfisi (Vezir/Kale/Fil/At seçimi) desteklenir.', 'Pat, yetersiz materyal, 50 hamle kuralı ve 3 kez tekrar beraberliktir.'],
+    rulesEn: ['Toggle vs AI or 2 Players in the top bar. Checkmate the opposing King to win.', 'Castling, en passant and pawn promotion (choose Q/R/B/N) are supported.', 'Stalemate, insufficient material, the 50-move rule and threefold repetition are draws.'],
   },
   {
     id: 'checkers',
@@ -499,8 +499,8 @@ const GAMES = [
       <circle cx="16" cy="12" r="7" fill="currentColor"/>
       <text x="16" y="15" text-anchor="middle" font-size="9" fill="var(--bg)">♛</text>
     </svg>`,
-    rules: ['Taşlar çapraz ilerler; yeme zorunludur. Üstten vs AI / 2 Kişilik seçebilirsin.'],
-    rulesEn: ['Pieces move diagonally; jump captures are mandatory. Supports vs AI & 2 Players.'],
+    rules: ['Taşlar çapraz ileri gider; dama olan taş geri de gidebilir. Yeme zorunludur.', 'Yedikten sonra aynı taş tekrar yiyebiliyorsa yemeye devam etmek zorundadır. Son sıraya ulaşan taş dama olur.'],
+    rulesEn: ['Pieces move diagonally forward; kings move both ways. Captures are mandatory.', 'After a capture the same piece must keep jumping while it can. Reaching the last row crowns a king.'],
   },
   {
     id: 'tictactoe',
@@ -533,8 +533,8 @@ const GAMES = [
       <circle cx="14" cy="14" r="2" fill="var(--bg)"/>
       <circle cx="10" cy="18" r="2" fill="var(--bg)"/><circle cx="18" cy="18" r="2" fill="var(--bg)"/>
     </svg>`,
-    rules: ['Zar At’a bas, pulunu seçip yeşil vurgulanan haneye taşı. 15 pulu ilk toplayan kazanır.'],
-    rulesEn: ['Roll the dice, tap a checker, then tap a highlighted destination. Bear off all 15 checkers first!'],
+    rules: ['Başta iki taraf birer zar atar, büyük atan iki zarla başlar. Çift gelirse 4 hamle yapılır.', 'Mümkünse iki zarın ikisi de oynanmalı; yalnızca biri oynanabiliyorsa büyük zar oynanır. Kırık taş önce girmelidir.', 'Tüm pullar iç sahadayken toplanır: tam zarla, ya da daha geride pul yoksa büyük zarla. Rakip hiç toplayamadıysa mars olur.'],
+    rulesEn: ['Each side rolls one die to start; the higher roll moves first using both dice. Doubles give 4 moves.', 'You must use both dice when possible; if only one can be used, play the larger. Checkers on the bar must enter first.', 'Bear off once all checkers are home: with an exact roll, or a higher roll if no checker is farther back. Winning before the opponent bears off any is a gammon.'],
   },
   {
     id: 'soccerpool',

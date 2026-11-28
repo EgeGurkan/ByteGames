@@ -1,4 +1,5 @@
 import { Storage } from '../storage.js';
+import { okSolve, okPairs } from './okey-rules.js';
 
 const OK_COLORS = [
   { id: 'red', hex: '#e05a5a' },
@@ -30,82 +31,29 @@ function okIsOkey(tile, okeyDef) {
   return !tile.fake && tile.color === okeyDef.color && tile.num === okeyDef.num;
 }
 
-function okEffective(tile, okeyDef) {
-  if (tile.fake) return { color: okeyDef.color, num: okeyDef.num, wild: false };
-  if (okIsOkey(tile, okeyDef)) return { color: 'wild', num: 0, wild: true };
-  return { color: tile.color, num: tile.num, wild: false };
+// Okey finish: 14 tiles fully arranged into pers/series, or 7 pairs (çift).
+function okFindMelds(tiles, okeyDef) {
+  const r = okSolve(tiles, okeyDef, 'count');
+  const pairWin = tiles.length === 14 && okPairs(tiles, okeyDef).pairs.length === 7;
+  return { melds: r.melds, deadwood: r.deadwood, used: r.used, pairWin, canWin: r.deadwood.length === 0 || pairWin };
 }
 
-function okFindMelds(tiles, okeyDef) {
-  const eff = tiles.map((t) => ({ tile: t, ...okEffective(t, okeyDef) }));
-  const wilds = eff.filter((e) => e.wild);
-  const normals = eff.filter((e) => !e.wild);
-  const used = new Set();
-  const melds = [];
-
-  for (const col of OK_COLORS) {
-    const byNum = new Map();
-    for (const e of normals) {
-      if (e.color === col.id && !used.has(e.tile.id) && !byNum.has(e.num)) byNum.set(e.num, e);
-    }
-    const nums = [...byNum.keys()].sort((a, b) => a - b);
-    let run = [];
-    for (let i = 0; i < nums.length; i++) {
-      if (run.length === 0 || nums[i] === run[run.length - 1] + 1) run.push(nums[i]);
-      else {
-        if (run.length >= 3) {
-          const grp = run.map((n) => byNum.get(n));
-          grp.forEach((g) => used.add(g.tile.id));
-          melds.push(grp.map((g) => g.tile));
-        }
-        run = [nums[i]];
-      }
-    }
-    if (run.length >= 3) {
-      const grp = run.map((n) => byNum.get(n));
-      grp.forEach((g) => used.add(g.tile.id));
-      melds.push(grp.map((g) => g.tile));
-    }
+// Best tile to throw from a 15-tile rack: keeps the most tiles in melds afterwards.
+function okBestDiscard(rack, okeyDef) {
+  let best = null;
+  const seen = new Set();
+  for (const t of rack) {
+    if (okIsOkey(t, okeyDef)) continue; // never throw a joker
+    const k = t.color + t.num;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const rest = rack.filter((x) => x !== t);
+    const res = okFindMelds(rest, okeyDef);
+    const pairs = okPairs(rest, okeyDef).pairs.length;
+    const score = res.canWin ? 1000 : res.used * 10 + pairs;
+    if (!best || score > best.score) best = { tile: t, score, win: res.canWin };
   }
-
-  for (let n = 1; n <= 13; n++) {
-    const cands = [];
-    const seenCol = new Set();
-    for (const e of normals) {
-      if (e.num === n && !used.has(e.tile.id) && !seenCol.has(e.color)) {
-        seenCol.add(e.color);
-        cands.push(e);
-      }
-    }
-    if (cands.length >= 3) {
-      cands.forEach((g) => used.add(g.tile.id));
-      melds.push(cands.map((g) => g.tile));
-    }
-  }
-
-  let remWilds = [...wilds];
-  const leftover = normals.filter((e) => !used.has(e.tile.id));
-  for (let i = 0; i < leftover.length && remWilds.length > 0; i++) {
-    const a = leftover[i];
-    if (used.has(a.tile.id)) continue;
-    for (let j = i + 1; j < leftover.length && remWilds.length > 0; j++) {
-      const b = leftover[j];
-      if (used.has(b.tile.id)) continue;
-      const sameNumDiffCol = a.num === b.num && a.color !== b.color;
-      const adjRun = a.color === b.color && Math.abs(a.num - b.num) <= 2 && a.num !== b.num;
-      if (sameNumDiffCol || adjRun) {
-        const w = remWilds.pop();
-        used.add(a.tile.id);
-        used.add(b.tile.id);
-        used.add(w.tile.id);
-        melds.push([a.tile, b.tile, w.tile]);
-        break;
-      }
-    }
-  }
-
-  const deadwood = tiles.filter((t) => !used.has(t.id));
-  return { melds, deadwood, canWin: deadwood.length === 0 };
+  return best || { tile: rack[0], score: 0, win: false };
 }
 
 export class OkeyGame {
@@ -280,7 +228,9 @@ export class OkeyGame {
       this.render();
       this.ui.showResultModal({
         title: `Tebrikler! ${this.activePlayer.name} Bitti!`,
-        subtitle: `Tüm 14 taş geçerli per/serilerden oluştu! +100 Puan`,
+        subtitle: check.pairWin && check.deadwood.length
+          ? '7 çift ile bitirdin! +100 Puan'
+          : 'Tüm 14 taş geçerli per/serilerden oluştu! +100 Puan',
         isWin: true,
         gameId: this.id,
         primaryLabel: 'Yeni El',
@@ -308,9 +258,23 @@ export class OkeyGame {
         return;
       }
       const bot = this.state.players[next];
-      bot.rack.push(this.state.deck.pop());
-      const check = okFindMelds(bot.rack, this.state.okeyDef);
-      if (check.deadwood.length <= 1) {
+      const left = this.state.players[(next + 3) % 4];
+      // Take the neighbour's discard only if it improves the hand
+      let tookLeft = false;
+      if (left.discard) {
+        const now = okFindMelds(bot.rack, this.state.okeyDef).used;
+        const withLeft = okFindMelds([...bot.rack, left.discard], this.state.okeyDef).used;
+        if (withLeft > now + 1 || okIsOkey(left.discard, this.state.okeyDef)) {
+          bot.rack.push(left.discard);
+          left.discard = null;
+          tookLeft = true;
+        }
+      }
+      if (!tookLeft) bot.rack.push(this.state.deck.pop());
+      const choice = okBestDiscard(bot.rack, this.state.okeyDef);
+      const idx = bot.rack.indexOf(choice.tile);
+      const thrown = bot.rack.splice(idx >= 0 ? idx : 0, 1)[0];
+      if (choice.win) {
         this.state.roundOver = true;
         bot.score += 100;
         this.save();
@@ -323,9 +287,7 @@ export class OkeyGame {
         });
         return;
       }
-      const drop = check.deadwood[Math.floor(Math.random() * check.deadwood.length)] || bot.rack[0];
-      const idx = bot.rack.findIndex((t) => t.id === drop.id);
-      bot.discard = bot.rack.splice(idx >= 0 ? idx : 0, 1)[0];
+      bot.discard = thrown;
       next = (next + 1) % 4;
     }
 

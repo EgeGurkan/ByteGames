@@ -33,6 +33,7 @@ JS_ORDER = [
     "js/games/spider.js",
     "js/games/freecell.js",
     "js/games/mahjong.js",
+    "js/games/okey-rules.js",
     "js/games/okey.js",
     "js/games/okey101.js",
     "js/games/chess.js",

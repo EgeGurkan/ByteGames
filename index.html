@@ -1820,6 +1820,32 @@ html, body {
   min-height: 76px;
 }
 
+.bj-hands {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bj-hand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+}
+
+.bj-hand.active { border-color: var(--accent); background: var(--accent-soft); }
+.bj-hand.lose { opacity: 0.6; }
+
+.bj-hand-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
 .bj-card {
   width: 54px;
   height: 76px;
@@ -8845,6 +8871,7 @@ const BJ_SUITS = [
   { sym: '♦', color: 'red' },
 ];
 const BJ_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const BJ_MAX_HANDS = 4;
 
 function bjCreateShoe() {
   const shoe = [];
@@ -8876,6 +8903,10 @@ function bjHandTotal(cards) {
   }
   return total;
 }
+
+function bjIsNatural(cards) {
+  return cards.length === 2 && bjHandTotal(cards) === 21;
+}
 class BlackjackGame {
   constructor({ hudEl, stageEl, toolbarEl, ui }) {
     this.id = 'blackjack';
@@ -8889,12 +8920,20 @@ class BlackjackGame {
     const saved = Storage.loadGameState(this.id);
     if (saved && typeof saved.chips === 'number') {
       this.state = saved;
+      // Migrate saves from the single-hand version
+      if (!Array.isArray(this.state.hands)) {
+        const cards = Array.isArray(this.state.player) ? this.state.player : [];
+        this.state.hands = cards.length ? [{ cards, bet: this.state.bet, done: false, fromSplit: false }] : [];
+        this.state.active = 0;
+        delete this.state.player;
+      }
     } else {
       this.state = {
         chips: 1000,
         bet: 50,
         shoe: bjCreateShoe(),
-        player: [],
+        hands: [],
+        active: 0,
         dealer: [],
         phase: 'bet', // bet | playing | settled
         message: 'Bahsini seç ve Dağıt’a dokun',
@@ -8916,6 +8955,10 @@ class BlackjackGame {
     return this.state.shoe.pop();
   }
 
+  get hand() {
+    return this.state.hands[this.state.active];
+  }
+
   setBet(amount) {
     if (this.state.phase === 'playing') return;
     this.state.bet = Math.min(this.state.chips || 50, amount);
@@ -8929,31 +8972,76 @@ class BlackjackGame {
       this.state.chips = 1000;
       this.ui.showToast('Kasa yenilendi: 1000 Fiş!');
     }
-    const bet = Math.min(this.state.bet, this.state.chips);
-    this.state.bet = Math.max(10, bet);
-    this.state.chips -= this.state.bet;
-    this.state.player = [this._draw(), this._draw()];
-    this.state.dealer = [this._draw(), this._draw()];
+    const bet = Math.max(10, Math.min(this.state.bet, this.state.chips));
+    this.state.bet = bet;
+    this.state.chips -= bet;
+    // Real dealing order: player, dealer, player, dealer
+    const p1 = this._draw(), d1 = this._draw(), p2 = this._draw(), d2 = this._draw();
+    this.state.hands = [{ cards: [p1, p2], bet, done: false, fromSplit: false }];
+    this.state.active = 0;
+    this.state.dealer = [d1, d2];
     this.state.phase = 'playing';
-    this.state.message = 'Kart Çek, Kal veya İkiye Katla';
+    this.state.message = 'Kart Çek, Kal, İkiye Katla veya Böl';
     this.ui.sound?.place();
 
-    const pTotal = bjHandTotal(this.state.player);
-    if (pTotal === 21) {
-      this._settle(true);
+    const playerBJ = bjIsNatural(this.state.hands[0].cards);
+    const dealerBJ = bjIsNatural(this.state.dealer);
+    if (playerBJ || dealerBJ) {
+      // Dealer peeks for blackjack; naturals end the round immediately
+      this._settleNaturals(playerBJ, dealerBJ);
       return;
     }
     this.save();
     this.render();
   }
 
+  _settleNaturals(playerBJ, dealerBJ) {
+    const h = this.state.hands[0];
+    this.state.phase = 'settled';
+    if (playerBJ && dealerBJ) {
+      this.state.chips += h.bet;
+      this.state.message = 'İkinizde de Blackjack — Berabere, bahis iade';
+      this.ui.sound?.tap();
+    } else if (playerBJ) {
+      const winAmt = Math.floor(h.bet * 2.5);
+      this.state.chips += winAmt;
+      this.state.message = `BLACKJACK! +${winAmt - h.bet} Fiş (3:2)`;
+      Storage.recordWin(this.id);
+      this.ui.sound?.win();
+    } else {
+      this.state.message = 'Kasa Blackjack yaptı! Kaybettin.';
+      this.ui.sound?.lose();
+    }
+    this.save();
+    this.render();
+  }
+
+  canSplit() {
+    const h = this.hand;
+    return (
+      this.state.phase === 'playing' && h && h.cards.length === 2 &&
+      h.cards[0].val === h.cards[1].val &&
+      this.state.hands.length < BJ_MAX_HANDS &&
+      this.state.chips >= h.bet
+    );
+  }
+
+  canDouble() {
+    const h = this.hand;
+    return this.state.phase === 'playing' && h && h.cards.length === 2 && this.state.chips >= h.bet;
+  }
+
   hit() {
     if (this.state.phase !== 'playing') return;
-    this.state.player.push(this._draw());
+    const h = this.hand;
+    h.cards.push(this._draw());
     this.ui.sound?.place();
-    const pTotal = bjHandTotal(this.state.player);
-    if (pTotal >= 21) {
-      this._settle(false);
+    const total = bjHandTotal(h.cards);
+    if (total > 21) {
+      this.ui.showToast(`21'i aştın (${total})`, 900);
+      this._nextHand();
+    } else if (total === 21) {
+      this._nextHand();
     } else {
       this.save();
       this.render();
@@ -8961,55 +9049,109 @@ class BlackjackGame {
   }
 
   doubleDown() {
-    if (this.state.phase !== 'playing' || this.state.player.length !== 2) return;
-    if (this.state.chips < this.state.bet) {
-      this.ui.showToast('İkiye katlamak için yeterli fiş yok');
+    if (!this.canDouble()) {
+      if (this.state.phase === 'playing') this.ui.showToast('İkiye katlamak için yeterli fiş yok');
       return;
     }
-    this.state.chips -= this.state.bet;
-    this.state.bet *= 2;
-    this.state.player.push(this._draw());
+    const h = this.hand;
+    this.state.chips -= h.bet;
+    h.bet *= 2;
+    h.cards.push(this._draw());
     this.ui.sound?.place();
-    this._settle(false);
+    this._nextHand();
+  }
+
+  split() {
+    if (!this.canSplit()) return;
+    const h = this.hand;
+    this.state.chips -= h.bet;
+    const second = { cards: [h.cards.pop()], bet: h.bet, done: false, fromSplit: true };
+    h.fromSplit = true;
+    h.cards.push(this._draw());
+    second.cards.push(this._draw());
+    this.state.hands.splice(this.state.active + 1, 0, second);
+    this.ui.sound?.place();
+    if (h.cards[0].rank === 'A') {
+      // Split aces receive exactly one card each
+      h.done = true;
+      second.done = true;
+      this.state.active = this.state.hands.length; // skip to dealer
+      this._dealerPlay();
+      return;
+    }
+    if (bjHandTotal(h.cards) === 21) {
+      this._nextHand();
+      return;
+    }
+    this.save();
+    this.render();
   }
 
   stand() {
     if (this.state.phase !== 'playing') return;
-    this._settle(false);
+    this._nextHand();
   }
 
-  _settle(isNaturalBJ) {
-    const pTotal = bjHandTotal(this.state.player);
-    if (pTotal <= 21) {
-      while (bjHandTotal(this.state.dealer) < 17) {
-        this.state.dealer.push(this._draw());
+  _nextHand() {
+    this.hand.done = true;
+    while (this.state.active < this.state.hands.length && this.state.hands[this.state.active].done) {
+      this.state.active += 1;
+    }
+    if (this.state.active < this.state.hands.length) {
+      const h = this.hand;
+      if (bjHandTotal(h.cards) === 21) {
+        this._nextHand();
+        return;
       }
+      this.state.message = `El ${this.state.active + 1}: Kart Çek veya Kal`;
+      this.save();
+      this.render();
+      return;
+    }
+    this._dealerPlay();
+  }
+
+  _dealerPlay() {
+    const live = this.state.hands.some((h) => bjHandTotal(h.cards) <= 21);
+    if (live) {
+      // Dealer stands on all 17s
+      while (bjHandTotal(this.state.dealer) < 17) this.state.dealer.push(this._draw());
     }
     const dTotal = bjHandTotal(this.state.dealer);
     this.state.phase = 'settled';
+    this.state.active = 0;
 
-    if (pTotal > 21) {
-      this.state.message = `21'i Aştın (${pTotal})! Kasa Kazandı.`;
-      this.ui.sound?.lose();
-    } else if (isNaturalBJ && dTotal !== 21) {
-      const winAmt = Math.floor(this.state.bet * 2.5);
-      this.state.chips += winAmt;
-      this.state.message = `BLACKJACK! +${winAmt - this.state.bet} Fiş!`;
+    let net = 0;
+    const parts = [];
+    this.state.hands.forEach((h, i) => {
+      const p = bjHandTotal(h.cards);
+      const tag = this.state.hands.length > 1 ? `El ${i + 1}: ` : '';
+      if (p > 21) {
+        net -= h.bet;
+        h.result = 'lose';
+        parts.push(`${tag}Battın (${p})`);
+      } else if (dTotal > 21 || p > dTotal) {
+        this.state.chips += h.bet * 2;
+        net += h.bet;
+        h.result = 'win';
+        parts.push(`${tag}Kazandın (${p} vs ${dTotal})`);
+      } else if (p === dTotal) {
+        this.state.chips += h.bet;
+        h.result = 'push';
+        parts.push(`${tag}Berabere (${p})`);
+      } else {
+        net -= h.bet;
+        h.result = 'lose';
+        parts.push(`${tag}Kasa (${dTotal} vs ${p})`);
+      }
+    });
+    const netStr = net > 0 ? ` • +${net} Fiş` : net < 0 ? ` • ${net} Fiş` : '';
+    this.state.message = parts.join(' • ') + netStr;
+    if (net > 0) {
       Storage.recordWin(this.id);
       this.ui.sound?.win();
-    } else if (dTotal > 21 || pTotal > dTotal) {
-      this.state.chips += this.state.bet * 2;
-      this.state.message = `Kazandın! (${pTotal} vs ${dTotal}) +${this.state.bet} Fiş`;
-      Storage.recordWin(this.id);
-      this.ui.sound?.win();
-    } else if (pTotal === dTotal) {
-      this.state.chips += this.state.bet;
-      this.state.message = `Berabere (${pTotal}) — Bahis İade`;
-      this.ui.sound?.tap();
-    } else {
-      this.state.message = `Kasa Kazandı (${dTotal} vs ${pTotal})`;
-      this.ui.sound?.lose();
-    }
+    } else if (net < 0) this.ui.sound?.lose();
+    else this.ui.sound?.tap();
     this.save();
     this.render();
   }
@@ -9029,7 +9171,7 @@ class BlackjackGame {
         <div class="bj-msg" id="bj-msg"></div>
         <div class="bj-zone">
           <div class="bj-zone-label">SEN <span id="bj-p-score"></span></div>
-          <div class="bj-cards" id="bj-player"></div>
+          <div class="bj-hands" id="bj-player"></div>
         </div>
         <div class="bj-controls" id="bj-controls"></div>
       </div>
@@ -9041,7 +9183,8 @@ class BlackjackGame {
       this.state.chips = 1000;
       this.state.bet = 50;
       this.state.phase = 'bet';
-      this.state.player = [];
+      this.state.hands = [];
+      this.state.active = 0;
       this.state.dealer = [];
       this.state.message = 'Kasa 1000 Fiş olarak sıfırlandı';
       this.save();
@@ -9055,8 +9198,10 @@ class BlackjackGame {
   }
 
   render() {
+    const hands = this.state.hands || [];
+    const totalBet = hands.length ? hands.reduce((s, h) => s + h.bet, 0) : this.state.bet;
     this.hudEl.querySelector('#bj-chips').textContent = this.state.chips;
-    this.hudEl.querySelector('#bj-bet').textContent = this.state.bet;
+    this.hudEl.querySelector('#bj-bet').textContent = this.state.phase === 'playing' ? totalBet : this.state.bet;
     this.hudEl.querySelector('#bj-best').textContent = Math.max(this.state.chips, Storage.getHighScore(this.id));
     this.stageEl.querySelector('#bj-msg').textContent = this.state.message;
 
@@ -9064,8 +9209,16 @@ class BlackjackGame {
     this.stageEl.querySelector('#bj-dealer').innerHTML = this.state.dealer
       .map((c, i) => this._cardHTML(c, hideDealerHole && i === 1))
       .join('');
-    this.stageEl.querySelector('#bj-player').innerHTML = this.state.player
-      .map((c) => this._cardHTML(c, false))
+
+    const multi = hands.length > 1;
+    this.stageEl.querySelector('#bj-player').innerHTML = hands
+      .map((h, i) => {
+        const active = this.state.phase === 'playing' && i === this.state.active;
+        const label = multi ? `<div class="bj-hand-label">El ${i + 1} • ${bjHandTotal(h.cards)} • ${h.bet} Fiş</div>` : '';
+        return `<div class="bj-hand${active && multi ? ' active' : ''}${h.result ? ' ' + h.result : ''}">${label}<div class="bj-cards">${h.cards
+          .map((c) => this._cardHTML(c, false))
+          .join('')}</div></div>`;
+      })
       .join('');
 
     this.stageEl.querySelector('#bj-d-score').textContent =
@@ -9075,19 +9228,22 @@ class BlackjackGame {
         ? `(${this.state.dealer[0].val}+?)`
         : `(${bjHandTotal(this.state.dealer)})`;
     this.stageEl.querySelector('#bj-p-score').textContent =
-      this.state.player.length === 0 ? '' : `(${bjHandTotal(this.state.player)})`;
+      hands.length === 1 ? `(${bjHandTotal(hands[0].cards)})` : '';
 
     const ctrl = this.stageEl.querySelector('#bj-controls');
     if (this.state.phase === 'playing') {
       ctrl.innerHTML = `
         <button class="btn-primary" id="bj-hit" type="button">Kart Çek</button>
         <button class="btn-secondary" id="bj-stand" type="button">Kal</button>
-        ${this.state.player.length === 2 ? `<button class="btn-secondary" id="bj-dbl" type="button">2× Katla</button>` : ''}
+        ${this.hand?.cards.length === 2 ? `<button class="btn-secondary" id="bj-dbl" type="button" ${this.canDouble() ? '' : 'disabled'}>2× Katla</button>` : ''}
+        ${this.canSplit() ? `<button class="btn-secondary" id="bj-split" type="button">Böl (Split)</button>` : ''}
       `;
       ctrl.querySelector('#bj-hit').addEventListener('click', () => this.hit());
       ctrl.querySelector('#bj-stand').addEventListener('click', () => this.stand());
       const dbl = ctrl.querySelector('#bj-dbl');
       if (dbl) dbl.addEventListener('click', () => this.doubleDown());
+      const spl = ctrl.querySelector('#bj-split');
+      if (spl) spl.addEventListener('click', () => this.split());
     } else {
       ctrl.innerHTML = `
         <div class="bj-chips-row">
@@ -9753,25 +9909,63 @@ function mjBuildLayout(count) {
   for (let r = 1; r < 5; r++) for (let c = 1; c < 5; c++) coords.push({ x: c, y: r, z: 1 });
   for (let r = 1; r < 5; r++) for (let c = 2; c < 5; c++) coords.push({ x: c - 0.5, y: r, z: 2 });
   for (let r = 2; r < 4; r++) for (let c = 1; c < 5; c++) coords.push({ x: c, y: r, z: 3 });
-  const chosen = coords.slice(0, count);
-  const pairCount = Math.floor(chosen.length / 2);
-  const pool = [];
-  for (let i = 0; i < pairCount; i++) {
-    const sym = MJ_SYMBOLS[i % MJ_SYMBOLS.length];
-    pool.push(sym, sym);
+  const chosen = coords.slice(0, count - (count % 2));
+  const make = (syms) =>
+    chosen.map((pos, idx) => ({ id: idx, x: pos.x, y: pos.y, z: pos.z, sym: syms[idx], removed: false }));
+
+  // Pair symbols in a random order (each symbol is used twice)
+  const pairCount = chosen.length / 2;
+  const pairSyms = [];
+  for (let i = 0; i < pairCount; i++) pairSyms.push(MJ_SYMBOLS[i % MJ_SYMBOLS.length]);
+  for (let i = pairSyms.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pairSyms[i], pairSyms[j]] = [pairSyms[j], pairSyms[i]];
   }
+
+  // Guarantee a solvable deal: remove random pairs of free tiles from the full layout and give
+  // each removed pair the same symbol. Playing those removals in reverse order solves the board.
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const tiles = make([]);
+    let ok = true;
+    for (let k = 0; k < pairCount; k++) {
+      const free = tiles.filter((t) => !t.removed && mjIsFree(t, tiles));
+      if (free.length < 2) { ok = false; break; }
+      const a = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+      const b = free[Math.floor(Math.random() * free.length)];
+      a.sym = pairSyms[k];
+      b.sym = pairSyms[k];
+      a.removed = true;
+      b.removed = true;
+    }
+    if (ok) {
+      tiles.forEach((t) => { t.removed = false; });
+      return tiles;
+    }
+  }
+  // Fallback: plain random deal
+  const pool = pairSyms.flatMap((sym) => [sym, sym]);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return chosen.slice(0, pairCount * 2).map((pos, idx) => ({
-    id: idx,
-    x: pos.x,
-    y: pos.y,
-    z: pos.z,
-    sym: pool[idx],
-    removed: false,
-  }));
+  return make(pool);
+}
+
+// A tile is free when nothing lies on top of it and at least one of its left/right sides is open.
+function mjIsFree(tile, tiles) {
+  if (tile.removed) return false;
+  const active = tiles.filter((t) => !t.removed && t.id !== tile.id);
+  const covered = active.some(
+    (o) => o.z > tile.z && Math.abs(o.x - tile.x) < 0.9 && Math.abs(o.y - tile.y) < 0.9
+  );
+  if (covered) return false;
+  const leftBlocked = active.some(
+    (o) => o.z === tile.z && Math.abs(o.y - tile.y) < 0.6 && o.x < tile.x && tile.x - o.x <= 1.05
+  );
+  const rightBlocked = active.some(
+    (o) => o.z === tile.z && Math.abs(o.y - tile.y) < 0.6 && o.x > tile.x && o.x - tile.x <= 1.05
+  );
+  return !(leftBlocked && rightBlocked);
 }
 class MahjongGame {
   constructor({ hudEl, stageEl, toolbarEl, ui, gameDef, initialDifficulty }) {
@@ -9820,21 +10014,7 @@ class MahjongGame {
   }
 
   isFree(tile) {
-    if (tile.removed) return false;
-    const active = this.state.tiles.filter((t) => !t.removed && t.id !== tile.id);
-    // Blocked from above?
-    const covered = active.some(
-      (o) => o.z > tile.z && Math.abs(o.x - tile.x) < 0.9 && Math.abs(o.y - tile.y) < 0.9
-    );
-    if (covered) return false;
-    // Blocked on BOTH left and right on same layer?
-    const leftBlocked = active.some(
-      (o) => o.z === tile.z && Math.abs(o.y - tile.y) < 0.6 && o.x < tile.x && tile.x - o.x <= 1.05
-    );
-    const rightBlocked = active.some(
-      (o) => o.z === tile.z && Math.abs(o.y - tile.y) < 0.6 && o.x > tile.x && o.x - tile.x <= 1.05
-    );
-    return !(leftBlocked && rightBlocked);
+    return mjIsFree(tile, this.state.tiles);
   }
 
   tapTile(id) {
@@ -9981,6 +10161,248 @@ class MahjongGame {
   }
 }
 
+// ===== js/games/okey-rules.js =====
+// Shared Okey / 101 Okey rules: meld validation and an exact hand solver.
+//
+// Rules implemented:
+//  - Per (set): 3-4 tiles of the same number, all different colours.
+//  - Seri (run): 3+ consecutive tiles of one colour. 1 may be low (1-2-3) or high (12-13-1),
+//    but a run never wraps around (13-1-2 is not valid).
+//  - The okey tile (indicator colour, indicator number + 1) is a joker that can stand for any tile.
+//  - The two false jokers (sahte okey) are not jokers: they play as the okey tile's own colour & number.
+function okTileValue(tile, okeyDef) {
+  if (tile.fake) return { color: okeyDef.color, num: okeyDef.num, wild: false };
+  if (tile.color === okeyDef.color && tile.num === okeyDef.num) return { color: 'wild', num: 0, wild: true };
+  return { color: tile.color, num: tile.num, wild: false };
+}
+
+// Validate a meld as laid out (order-independent). Returns { ok, points, kind }.
+function okCheckMeld(tiles, okeyDef) {
+  if (!tiles || tiles.length < 3) return { ok: false, points: 0 };
+  const eff = tiles.map((t) => okTileValue(t, okeyDef));
+  const real = eff.filter((e) => !e.wild);
+  const wilds = eff.length - real.length;
+  if (!real.length) return { ok: false, points: 0 };
+
+  // Set
+  if (tiles.length <= 4 && real.every((e) => e.num === real[0].num)) {
+    const cols = new Set(real.map((e) => e.color));
+    if (cols.size === real.length) return { ok: true, points: real[0].num * tiles.length, kind: 'set' };
+  }
+
+  // Run
+  if (real.every((e) => e.color === real[0].color) && tiles.length <= 13) {
+    for (const aceHigh of [false, true]) {
+      const vals = real.map((e) => (aceHigh && e.num === 1 ? 14 : e.num)).sort((a, b) => a - b);
+      if (new Set(vals).size !== vals.length) continue;
+      const span = vals[vals.length - 1] - vals[0] + 1;
+      const gaps = span - vals.length;
+      if (gaps > wilds) continue;
+      // Spare jokers extend the run at the ends; it must still fit in 1..14
+      const extra = wilds - gaps;
+      let lo = vals[0];
+      let hi = vals[vals.length - 1];
+      let rest = extra;
+      while (rest > 0 && hi < 14) { hi++; rest--; }
+      while (rest > 0 && lo > 1) { lo--; rest--; }
+      if (rest > 0) continue;
+      if (lo === 1 && hi === 14) continue;
+      let points = 0;
+      for (let v = lo; v <= hi; v++) points += v === 14 ? 1 : v;
+      return { ok: true, points, kind: 'run' };
+    }
+  }
+  return { ok: false, points: 0 };
+}
+
+// Exact solver: partitions `tiles` into melds + deadwood.
+// objective 'count' maximises tiles placed (then points); 'points' maximises meld points (then tiles).
+function okSolve(tiles, okeyDef, objective = 'count') {
+  const normals = [];
+  const wilds = [];
+  for (const t of tiles) {
+    const e = okTileValue(t, okeyDef);
+    if (e.wild) wilds.push(t);
+    else normals.push({ tile: t, color: e.color, num: e.num });
+  }
+  const order = { red: 0, black: 1, blue: 2, gold: 3 };
+  normals.sort((a, b) => (order[a.color] ?? 9) - (order[b.color] ?? 9) || a.num - b.num);
+  const n = normals.length;
+  const memo = new Map();
+  const better = (a, b) => {
+    if (!b) return true;
+    if (objective === 'points') return a.points > b.points || (a.points === b.points && a.used > b.used);
+    return a.used > b.used || (a.used === b.used && a.points > b.points);
+  };
+
+  // Find a remaining normal (by index) with colour/number, excluding indices in `taken`
+  const findIdx = (mask, color, num, taken) => {
+    for (let j = 0; j < n; j++) {
+      if (!(mask & (1 << j)) || taken.includes(j)) continue;
+      if (normals[j].color === color && normals[j].num === num) return j;
+    }
+    return -1;
+  };
+
+  const solve = (mask, w) => {
+    if (mask === 0) return { used: 0, points: 0, melds: [] };
+    const key = mask * 4 + w;
+    if (memo.has(key)) return memo.get(key);
+    let i = 0;
+    while (!(mask & (1 << i))) i++;
+    const me = normals[i];
+    const without = mask & ~(1 << i);
+
+    // Option: tile i stays as deadwood
+    let best = solve(without, w);
+
+    const consider = (idxs, wildCount, points) => {
+      let m = mask;
+      for (const j of idxs) m &= ~(1 << j);
+      const sub = solve(m, w - wildCount);
+      const cand = {
+        used: sub.used + idxs.length + wildCount,
+        points: sub.points + points,
+        melds: null,
+        _sub: sub,
+        _meld: { idxs, wildCount },
+      };
+      if (better(cand, best)) best = cand;
+    };
+
+    // Sets containing tile i
+    const otherCols = ['red', 'black', 'blue', 'gold'].filter((c) => c !== me.color);
+    const colIdx = otherCols.map((c) => findIdx(without, c, me.num, []));
+    for (let sub = 0; sub < 8; sub++) {
+      const idxs = [i];
+      let okSub = true;
+      for (let k = 0; k < 3; k++) {
+        if (sub & (1 << k)) {
+          if (colIdx[k] < 0) { okSub = false; break; }
+          idxs.push(colIdx[k]);
+        }
+      }
+      if (!okSub) continue;
+      for (let wc = 0; wc <= w; wc++) {
+        const size = idxs.length + wc;
+        if (size < 3 || size > 4) continue;
+        consider(idxs, wc, me.num * size);
+      }
+    }
+
+    // Runs containing tile i
+    const positions = me.num === 1 ? [1, 14] : [me.num];
+    for (const v of positions) {
+      for (let s = Math.max(1, v - 12); s <= v; s++) {
+        const idxs = [i];
+        let wc = 0;
+        let pts = me.num;
+        // grow the run downward-fixed start s, upward end e
+        for (let x = s; x < v; x++) {
+          const j = findIdx(without, me.color, x === 14 ? 1 : x, idxs);
+          if (j >= 0) idxs.push(j); else wc++;
+          pts += x === 14 ? 1 : x;
+        }
+        if (wc > w) continue;
+        let e = v;
+        let curIdxs = [...idxs];
+        let curWc = wc;
+        let curPts = pts;
+        while (true) {
+          const len = e - s + 1;
+          if (len >= 3 && !(s === 1 && e === 14)) consider(curIdxs, curWc, curPts);
+          if (e >= 14 || len >= 13) break;
+          e++;
+          if (s === 1 && e === 14) break;
+          const j = findIdx(without, me.color, e === 14 ? 1 : e, curIdxs);
+          if (j >= 0) curIdxs = [...curIdxs, j]; else curWc++;
+          if (curWc > w) break;
+          curPts += e === 14 ? 1 : e;
+        }
+      }
+    }
+
+    memo.set(key, best);
+    return best;
+  };
+
+  const fullMask = n === 0 ? 0 : 2 ** n - 1;
+  const root = solve(fullMask, wilds.length);
+
+  // Reconstruct melds. A node whose meld starts at the lowest remaining tile is a meld at this
+  // level; otherwise that tile was left as deadwood and the node describes the remaining tiles.
+  const melds = [];
+  const usedTiles = new Set();
+  let node = root;
+  let mask = fullMask;
+  const wildPool = [...wilds];
+  while (mask && node) {
+    let i = 0;
+    while (!(mask & (1 << i))) i++;
+    if (node._meld && node._meld.idxs[0] === i) {
+      const grp = node._meld.idxs.map((j) => normals[j].tile);
+      for (let k = 0; k < node._meld.wildCount; k++) grp.push(wildPool.pop());
+      grp.forEach((t) => usedTiles.add(t));
+      melds.push(grp);
+      for (const j of node._meld.idxs) mask &= ~(1 << j);
+      node = node._sub;
+    } else {
+      mask &= ~(1 << i);
+    }
+  }
+  for (const grp of melds) okSortMeld(grp, okeyDef);
+  const deadwood = tiles.filter((t) => !usedTiles.has(t));
+  return { melds, deadwood, used: root.used, points: root.points };
+}
+
+// Order a meld for display (runs ascending, jokers placed in their gaps)
+function okSortMeld(grp, okeyDef) {
+  const eff = (t) => okTileValue(t, okeyDef);
+  const real = grp.filter((t) => !eff(t).wild);
+  const wild = grp.filter((t) => eff(t).wild);
+  const isSet = real.every((t) => eff(t).num === eff(real[0]).num) && grp.length <= 4 && new Set(real.map((t) => eff(t).color)).size === real.length;
+  if (isSet) { grp.splice(0, grp.length, ...real, ...wild); return; }
+  const hasHighAce = real.some((t) => eff(t).num >= 12) && real.some((t) => eff(t).num === 1) && !real.some((t) => eff(t).num === 2);
+  const val = (t) => (hasHighAce && eff(t).num === 1 ? 14 : eff(t).num);
+  real.sort((a, b) => val(a) - val(b));
+  const out = [];
+  for (let k = 0; k < real.length; k++) {
+    out.push(real[k]);
+    if (k < real.length - 1) for (let v = val(real[k]) + 1; v < val(real[k + 1]); v++) out.push(wild.pop());
+  }
+  out.push(...wild);
+  grp.splice(0, grp.length, ...out);
+}
+
+// Pairs (çift): two identical tiles (same colour & number); a joker pairs with any single.
+function okPairs(tiles, okeyDef) {
+  const groups = new Map();
+  const wilds = [];
+  for (const t of tiles) {
+    const e = okTileValue(t, okeyDef);
+    if (e.wild) { wilds.push(t); continue; }
+    const k = e.color + ':' + e.num;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(t);
+  }
+  const pairs = [];
+  const singles = [];
+  for (const list of groups.values()) {
+    while (list.length >= 2) pairs.push([list.pop(), list.pop()]);
+    if (list.length) singles.push(list.pop());
+  }
+  singles.sort((a, b) => okTileValue(b, okeyDef).num - okTileValue(a, okeyDef).num);
+  while (wilds.length && singles.length) pairs.push([singles.shift(), wilds.pop()]);
+  while (wilds.length >= 2) pairs.push([wilds.pop(), wilds.pop()]);
+  return { pairs, leftovers: [...singles, ...wilds] };
+}
+
+// Points a tile is worth in 101 (jokers count as 0 when left in hand here; callers may double them)
+function okFaceValue(tile, okeyDef) {
+  const e = okTileValue(tile, okeyDef);
+  return e.wild ? okeyDef.num : e.num;
+}
+
 // ===== js/games/okey.js =====
 const OK_COLORS = [
   { id: 'red', hex: '#e05a5a' },
@@ -10012,82 +10434,29 @@ function okIsOkey(tile, okeyDef) {
   return !tile.fake && tile.color === okeyDef.color && tile.num === okeyDef.num;
 }
 
-function okEffective(tile, okeyDef) {
-  if (tile.fake) return { color: okeyDef.color, num: okeyDef.num, wild: false };
-  if (okIsOkey(tile, okeyDef)) return { color: 'wild', num: 0, wild: true };
-  return { color: tile.color, num: tile.num, wild: false };
+// Okey finish: 14 tiles fully arranged into pers/series, or 7 pairs (çift).
+function okFindMelds(tiles, okeyDef) {
+  const r = okSolve(tiles, okeyDef, 'count');
+  const pairWin = tiles.length === 14 && okPairs(tiles, okeyDef).pairs.length === 7;
+  return { melds: r.melds, deadwood: r.deadwood, used: r.used, pairWin, canWin: r.deadwood.length === 0 || pairWin };
 }
 
-function okFindMelds(tiles, okeyDef) {
-  const eff = tiles.map((t) => ({ tile: t, ...okEffective(t, okeyDef) }));
-  const wilds = eff.filter((e) => e.wild);
-  const normals = eff.filter((e) => !e.wild);
-  const used = new Set();
-  const melds = [];
-
-  for (const col of OK_COLORS) {
-    const byNum = new Map();
-    for (const e of normals) {
-      if (e.color === col.id && !used.has(e.tile.id) && !byNum.has(e.num)) byNum.set(e.num, e);
-    }
-    const nums = [...byNum.keys()].sort((a, b) => a - b);
-    let run = [];
-    for (let i = 0; i < nums.length; i++) {
-      if (run.length === 0 || nums[i] === run[run.length - 1] + 1) run.push(nums[i]);
-      else {
-        if (run.length >= 3) {
-          const grp = run.map((n) => byNum.get(n));
-          grp.forEach((g) => used.add(g.tile.id));
-          melds.push(grp.map((g) => g.tile));
-        }
-        run = [nums[i]];
-      }
-    }
-    if (run.length >= 3) {
-      const grp = run.map((n) => byNum.get(n));
-      grp.forEach((g) => used.add(g.tile.id));
-      melds.push(grp.map((g) => g.tile));
-    }
+// Best tile to throw from a 15-tile rack: keeps the most tiles in melds afterwards.
+function okBestDiscard(rack, okeyDef) {
+  let best = null;
+  const seen = new Set();
+  for (const t of rack) {
+    if (okIsOkey(t, okeyDef)) continue; // never throw a joker
+    const k = t.color + t.num;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const rest = rack.filter((x) => x !== t);
+    const res = okFindMelds(rest, okeyDef);
+    const pairs = okPairs(rest, okeyDef).pairs.length;
+    const score = res.canWin ? 1000 : res.used * 10 + pairs;
+    if (!best || score > best.score) best = { tile: t, score, win: res.canWin };
   }
-
-  for (let n = 1; n <= 13; n++) {
-    const cands = [];
-    const seenCol = new Set();
-    for (const e of normals) {
-      if (e.num === n && !used.has(e.tile.id) && !seenCol.has(e.color)) {
-        seenCol.add(e.color);
-        cands.push(e);
-      }
-    }
-    if (cands.length >= 3) {
-      cands.forEach((g) => used.add(g.tile.id));
-      melds.push(cands.map((g) => g.tile));
-    }
-  }
-
-  let remWilds = [...wilds];
-  const leftover = normals.filter((e) => !used.has(e.tile.id));
-  for (let i = 0; i < leftover.length && remWilds.length > 0; i++) {
-    const a = leftover[i];
-    if (used.has(a.tile.id)) continue;
-    for (let j = i + 1; j < leftover.length && remWilds.length > 0; j++) {
-      const b = leftover[j];
-      if (used.has(b.tile.id)) continue;
-      const sameNumDiffCol = a.num === b.num && a.color !== b.color;
-      const adjRun = a.color === b.color && Math.abs(a.num - b.num) <= 2 && a.num !== b.num;
-      if (sameNumDiffCol || adjRun) {
-        const w = remWilds.pop();
-        used.add(a.tile.id);
-        used.add(b.tile.id);
-        used.add(w.tile.id);
-        melds.push([a.tile, b.tile, w.tile]);
-        break;
-      }
-    }
-  }
-
-  const deadwood = tiles.filter((t) => !used.has(t.id));
-  return { melds, deadwood, canWin: deadwood.length === 0 };
+  return best || { tile: rack[0], score: 0, win: false };
 }
 class OkeyGame {
   constructor({ hudEl, stageEl, toolbarEl, ui }) {
@@ -10261,7 +10630,9 @@ class OkeyGame {
       this.render();
       this.ui.showResultModal({
         title: `Tebrikler! ${this.activePlayer.name} Bitti!`,
-        subtitle: `Tüm 14 taş geçerli per/serilerden oluştu! +100 Puan`,
+        subtitle: check.pairWin && check.deadwood.length
+          ? '7 çift ile bitirdin! +100 Puan'
+          : 'Tüm 14 taş geçerli per/serilerden oluştu! +100 Puan',
         isWin: true,
         gameId: this.id,
         primaryLabel: 'Yeni El',
@@ -10289,9 +10660,23 @@ class OkeyGame {
         return;
       }
       const bot = this.state.players[next];
-      bot.rack.push(this.state.deck.pop());
-      const check = okFindMelds(bot.rack, this.state.okeyDef);
-      if (check.deadwood.length <= 1) {
+      const left = this.state.players[(next + 3) % 4];
+      // Take the neighbour's discard only if it improves the hand
+      let tookLeft = false;
+      if (left.discard) {
+        const now = okFindMelds(bot.rack, this.state.okeyDef).used;
+        const withLeft = okFindMelds([...bot.rack, left.discard], this.state.okeyDef).used;
+        if (withLeft > now + 1 || okIsOkey(left.discard, this.state.okeyDef)) {
+          bot.rack.push(left.discard);
+          left.discard = null;
+          tookLeft = true;
+        }
+      }
+      if (!tookLeft) bot.rack.push(this.state.deck.pop());
+      const choice = okBestDiscard(bot.rack, this.state.okeyDef);
+      const idx = bot.rack.indexOf(choice.tile);
+      const thrown = bot.rack.splice(idx >= 0 ? idx : 0, 1)[0];
+      if (choice.win) {
         this.state.roundOver = true;
         bot.score += 100;
         this.save();
@@ -10304,9 +10689,7 @@ class OkeyGame {
         });
         return;
       }
-      const drop = check.deadwood[Math.floor(Math.random() * check.deadwood.length)] || bot.rack[0];
-      const idx = bot.rack.findIndex((t) => t.id === drop.id);
-      bot.discard = bot.rack.splice(idx >= 0 ? idx : 0, 1)[0];
+      bot.discard = thrown;
       next = (next + 1) % 4;
     }
 
@@ -10443,6 +10826,8 @@ const OK101_COLORS = [
   { id: 'blue', hex: '#3b82c4' },
   { id: 'gold', hex: '#d98a1c' },
 ];
+const OK101_OPEN_POINTS = 101;
+const OK101_OPEN_PAIRS = 5;
 
 function ok101Deck() {
   const deck = [];
@@ -10462,64 +10847,6 @@ function ok101Deck() {
   }
   return deck;
 }
-
-function ok101Analyze(tiles, okeyDef) {
-  const isOkey = (t) => !t.fake && t.color === okeyDef.color && t.num === okeyDef.num;
-  const effNum = (t) => (t.fake ? okeyDef.num : t.num);
-  const effCol = (t) => (t.fake ? okeyDef.color : t.color);
-
-  const used = new Set();
-  const melds = [];
-  let totalPoints = 0;
-
-  for (const col of OK101_COLORS) {
-    const byNum = new Map();
-    for (const t of tiles) {
-      if (!isOkey(t) && effCol(t) === col.id && !used.has(t.id) && !byNum.has(effNum(t))) {
-        byNum.set(effNum(t), t);
-      }
-    }
-    const nums = [...byNum.keys()].sort((a, b) => a - b);
-    let run = [];
-    for (let i = 0; i < nums.length; i++) {
-      if (run.length === 0 || nums[i] === run[run.length - 1] + 1) run.push(nums[i]);
-      else {
-        if (run.length >= 3) {
-          const grp = run.map((n) => byNum.get(n));
-          grp.forEach((g) => used.add(g.id));
-          melds.push(grp);
-          totalPoints += run.reduce((s, n) => s + n, 0);
-        }
-        run = [nums[i]];
-      }
-    }
-    if (run.length >= 3) {
-      const grp = run.map((n) => byNum.get(n));
-      grp.forEach((g) => used.add(g.id));
-      melds.push(grp);
-      totalPoints += run.reduce((s, n) => s + n, 0);
-    }
-  }
-
-  for (let n = 1; n <= 13; n++) {
-    const cands = [];
-    const seen = new Set();
-    for (const t of tiles) {
-      if (!isOkey(t) && effNum(t) === n && !used.has(t.id) && !seen.has(effCol(t))) {
-        seen.add(effCol(t));
-        cands.push(t);
-      }
-    }
-    if (cands.length >= 3) {
-      cands.forEach((g) => used.add(g.id));
-      melds.push(cands);
-      totalPoints += n * cands.length;
-    }
-  }
-
-  const deadwood = tiles.filter((t) => !used.has(t.id));
-  return { melds, deadwood, totalPoints };
-}
 class Okey101Game {
   constructor({ hudEl, stageEl, toolbarEl, ui }) {
     this.id = 'okey101';
@@ -10535,6 +10862,10 @@ class Okey101Game {
     const saved = Storage.loadGameState(this.id);
     if (saved && Array.isArray(saved.players) && saved.players.length === 4 && !saved.roundOver) {
       this.state = saved;
+      // Migrate old saves: melds were plain arrays
+      this.state.tableMelds = (this.state.tableMelds || []).map((m) => (Array.isArray(m) ? { tiles: m, pair: false } : m));
+      for (const p of this.state.players) if (p.discard === undefined) p.discard = null;
+      if (this.state.mustUse === undefined) this.state.mustUse = null;
     } else {
       this.newRound(1, false);
     }
@@ -10580,6 +10911,8 @@ class Okey101Game {
       isHuman: i < humanCount,
       rack: deck.splice(0, i === 0 ? 22 : 21),
       opened: false,
+      openedPairs: false,
+      discard: null,
       penalty: this.state?.players?.[i]?.penalty || 0,
     }));
 
@@ -10591,9 +10924,10 @@ class Okey101Game {
       players,
       currentPlayer: 0,
       tableMelds: [],
+      mustUse: null, // id of a tile taken from the left that must be played this turn
       phase: 'discard',
       roundOver: false,
-      message: `${players[0].name} başlıyor! 101+ puanla El Aç veya 1 taş at.`,
+      message: `${players[0].name} başlıyor! 101+ puan veya 5 çiftle El Aç, ya da 1 taş at.`,
     };
     this.selectedIdx = null;
     this.handoffWaiting = false;
@@ -10610,6 +10944,10 @@ class Okey101Game {
     return this.state.players[this.state.currentPlayer];
   }
 
+  get leftPlayer() {
+    return this.state.players[(this.state.currentPlayer + 3) % 4];
+  }
+
   sortRack(renderNow = true) {
     const order = { red: 0, black: 1, blue: 2, gold: 3, fake: 4 };
     this.activePlayer.rack.sort((a, b) => (order[a.color] - order[b.color]) || (a.num - b.num));
@@ -10621,119 +10959,300 @@ class Okey101Game {
     }
   }
 
+  _busy() {
+    return this.state.roundOver || this.handoffWaiting;
+  }
+
   drawFromDeck() {
-    if (this.state.phase !== 'draw' || this.state.roundOver || this.handoffWaiting) return;
+    if (this.state.phase !== 'draw' || this._busy()) return;
     if (!this.state.deck.length) {
-      this._finishRoundByDeck();
+      this._finishRound(null);
       return;
     }
     this.activePlayer.rack.push(this.state.deck.pop());
     this.state.phase = 'discard';
-    this.state.message = `${this.activePlayer.name}: Taş çektin, 101+ varsa El Aç veya 1 taş at.`;
+    this.state.message = `${this.activePlayer.name}: Taş çektin. El Aç / İşle veya 1 taş at.`;
     this.ui.sound?.place();
     this.save();
     this.render();
   }
 
-  openHand() {
-    if (this.state.phase !== 'discard' || this.state.roundOver || this.handoffWaiting) return;
+  // The left neighbour's discard may only be taken if it is played the same turn
+  drawFromLeft() {
+    if (this.state.phase !== 'draw' || this._busy()) return;
+    const tile = this.leftPlayer.discard;
+    if (!tile) return;
     const p = this.activePlayer;
-    const analysis = ok101Analyze(p.rack, this.state.okeyDef);
-    if (!p.opened && analysis.totalPoints < 101) {
-      this.ui.sound?.error();
-      this.ui.showToast(`El açmak için en az 101 puan gerekir (Mevcut: ${analysis.totalPoints})`);
-      return;
+    if (!p.opened) {
+      const pts = okSolve([...p.rack, tile], this.state.okeyDef, 'points').points;
+      if (pts < OK101_OPEN_POINTS) {
+        this.ui.showToast('Yandan taş almak için o taşla 101+ açabilmelisin');
+        return;
+      }
     }
-    if (analysis.melds.length === 0) {
-      this.ui.showToast('Açılacak geçerli per/seri bulunamadı');
-      return;
+    p.rack.push(tile);
+    this.leftPlayer.discard = null;
+    this.state.mustUse = tile.id;
+    this.state.phase = 'discard';
+    this.state.message = `${p.name}: Yandan aldığın taşı bu elde kullanmalısın (El Aç / İşle).`;
+    this.ui.sound?.place();
+    this.save();
+    this.render();
+  }
+
+  // Lay melds from the rack onto the table. Returns the number of tiles laid.
+  _layMelds(p, { keepOne = true } = {}) {
+    const def = this.state.okeyDef;
+    let laid = 0;
+    if (p.openedPairs) {
+      const { pairs } = okPairs(p.rack, def);
+      for (const pair of pairs) {
+        if (keepOne && p.rack.length - 2 < 1) break;
+        this._moveToTable(p, pair, true);
+        laid += 2;
+      }
+      return laid;
     }
-    const openedIds = new Set(analysis.melds.flat().map((t) => t.id));
-    this.state.tableMelds.push(...analysis.melds);
-    p.rack = p.rack.filter((t) => !openedIds.has(t.id));
-    p.opened = true;
+    const res = okSolve(p.rack, def, 'count');
+    for (const grp of res.melds) {
+      if (keepOne && p.rack.length - grp.length < 1) continue;
+      this._moveToTable(p, grp, false);
+      laid += grp.length;
+    }
+    return laid;
+  }
+
+  _moveToTable(p, tiles, pair) {
+    const ids = new Set(tiles.map((t) => t.id));
+    p.rack = p.rack.filter((t) => !ids.has(t.id));
+    this.state.tableMelds.push({ tiles: [...tiles], pair });
+    if (this.state.mustUse && ids.has(this.state.mustUse)) this.state.mustUse = null;
+  }
+
+  openHand() {
+    if (this.state.phase !== 'discard' || this._busy()) return;
+    const p = this.activePlayer;
+    const def = this.state.okeyDef;
+
+    if (!p.opened) {
+      const best = okSolve(p.rack, def, 'points');
+      const { pairs } = okPairs(p.rack, def);
+      if (best.points >= OK101_OPEN_POINTS) {
+        p.opened = true;
+        // Lay the point-maximising melds, but always keep one tile to discard
+        let laid = 0;
+        for (const grp of best.melds) {
+          if (p.rack.length - grp.length < 1) continue;
+          this._moveToTable(p, grp, false);
+          laid += grp.length;
+        }
+        this.ui.showToast(`${p.name} ${best.points} puanla el açtı!`);
+      } else if (pairs.length >= OK101_OPEN_PAIRS) {
+        p.opened = true;
+        p.openedPairs = true;
+        this._layMelds(p);
+        this.ui.showToast(`${p.name} ${pairs.length} çiftle el açtı!`);
+      } else {
+        this.ui.sound?.error();
+        this.ui.showToast(`Açmak için 101 puan (şu an ${best.points}) veya 5 çift (şu an ${pairs.length}) gerekir`);
+        return;
+      }
+    } else {
+      const laid = this._layMelds(p);
+      if (!laid) {
+        this.ui.showToast(p.openedPairs ? 'İndirilecek yeni çift yok' : 'İndirilecek yeni per/seri yok — taşı seçip İşle');
+        return;
+      }
+    }
     this.selectedIdx = null;
     this.ui.sound?.clear(2);
-    this.ui.showToast(`${p.name} yere ${analysis.totalPoints} puanlık el açtı!`);
+    this.save();
+    this.render();
+  }
 
-    if (p.rack.length <= 1) {
-      this.state.roundOver = true;
-      p.penalty -= 101;
-      this.save();
-      this.render();
-      this.ui.showResultModal({
-        title: `${p.name} Kazandı! (-101 Ceza)`,
-        subtitle: `Toplam Ceza Puanı: ${p.penalty}`,
-        isWin: true,
-        gameId: this.id,
-        primaryLabel: 'Yeni El',
-        onPrimary: () => this.newRound(this.state.humanCount, true),
-      });
+  // Add one tile to a meld on the table (işleme). Returns true on success.
+  _tryAttach(p, tile) {
+    for (const meld of this.state.tableMelds) {
+      if (meld.pair) continue;
+      if (okCheckMeld([...meld.tiles, tile], this.state.okeyDef).ok) {
+        meld.tiles.push(tile);
+        okSortMeld(meld.tiles, this.state.okeyDef);
+        p.rack = p.rack.filter((t) => t.id !== tile.id);
+        if (this.state.mustUse === tile.id) this.state.mustUse = null;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  attachSelected() {
+    if (this.state.phase !== 'discard' || this._busy()) return;
+    const p = this.activePlayer;
+    if (!p.opened) {
+      this.ui.showToast('İşlemek için önce elini açmalısın');
       return;
     }
+    if (this.selectedIdx === null) {
+      this.ui.showToast('İşlemek için ıstakadan bir taş seç');
+      return;
+    }
+    if (p.rack.length <= 1) {
+      this.ui.showToast('Son taşını yere atarak bitirmelisin');
+      return;
+    }
+    const tile = p.rack[this.selectedIdx];
+    if (!this._tryAttach(p, tile)) {
+      this.ui.sound?.error();
+      this.ui.showToast('Bu taş yerdeki hiçbir per/seriye uymuyor');
+      return;
+    }
+    this.selectedIdx = null;
+    this.ui.sound?.place();
     this.save();
     this.render();
   }
 
   discardSelected() {
-    if (this.state.phase !== 'discard' || this.selectedIdx === null || this.state.roundOver || this.handoffWaiting) {
+    if (this.state.phase !== 'discard' || this.selectedIdx === null || this._busy()) {
       this.ui.showToast('Önce ıstakadan atacağın taşı seç');
       return;
     }
     const p = this.activePlayer;
-    p.rack.splice(this.selectedIdx, 1);
+    if (this.state.mustUse && p.rack.some((t) => t.id === this.state.mustUse)) {
+      this.ui.showToast('Yandan aldığın taşı kullanmadan taş atamazsın');
+      return;
+    }
+    const [tile] = p.rack.splice(this.selectedIdx, 1);
+    p.discard = tile;
     this.selectedIdx = null;
     this.ui.sound?.tap();
 
     if (p.rack.length === 0) {
-      this.state.roundOver = true;
-      p.penalty -= 101;
-      this.save();
-      this.render();
-      this.ui.showResultModal({
-        title: `${p.name} 101 Okey Bittin!`,
-        subtitle: `Toplam Ceza: ${p.penalty}`,
-        isWin: true,
-        gameId: this.id,
-        primaryLabel: 'Yeni El',
-        onPrimary: () => this.newRound(this.state.humanCount, true),
-      });
+      this._finishRound(p);
       return;
     }
+    this._advance();
+  }
 
+  _advance() {
     let next = (this.state.currentPlayer + 1) % 4;
     while (!this.state.players[next].isHuman) {
-      if (!this.state.deck.length) {
-        this._finishRoundByDeck();
-        return;
-      }
-      const bot = this.state.players[next];
-      bot.rack.push(this.state.deck.pop());
-      bot.rack.pop();
+      this.state.currentPlayer = next;
+      if (this._botTurn(this.state.players[next])) return;
       next = (next + 1) % 4;
     }
     this.state.currentPlayer = next;
     this.state.phase = 'draw';
-    this.state.message = `Sıra ${this.activePlayer.name}’de! Ortadan taş çek.`;
+    this.state.mustUse = null;
+    this.state.message = `Sıra ${this.activePlayer.name}’de! Ortadan veya yandan taş çek.`;
     this.handoffWaiting = this.state.humanCount > 1;
     this.save();
     this.render();
   }
 
-  _finishRoundByDeck() {
+  // Plays a whole bot turn. Returns true when the round ended.
+  _botTurn(bot) {
+    const def = this.state.okeyDef;
+    const left = this.state.players[(this.state.currentPlayer + 3) % 4];
+
+    // Draw: take the left tile if it can be played right away
+    let took = false;
+    if (left.discard) {
+      const t = left.discard;
+      const canAttach = bot.opened && !bot.openedPairs &&
+        this.state.tableMelds.some((m) => !m.pair && okCheckMeld([...m.tiles, t], def).ok);
+      const canOpen = !bot.opened && okSolve([...bot.rack, t], def, 'points').points >= OK101_OPEN_POINTS;
+      if (canAttach || canOpen) {
+        bot.rack.push(t);
+        left.discard = null;
+        took = true;
+      }
+    }
+    if (!took) {
+      if (!this.state.deck.length) {
+        this._finishRound(null);
+        return true;
+      }
+      bot.rack.push(this.state.deck.pop());
+    }
+
+    // Open
+    if (!bot.opened) {
+      const best = okSolve(bot.rack, def, 'points');
+      if (best.points >= OK101_OPEN_POINTS) {
+        bot.opened = true;
+        for (const grp of best.melds) {
+          if (bot.rack.length - grp.length >= 1) this._moveToTable(bot, grp, false);
+        }
+      } else if (okPairs(bot.rack, def).pairs.length >= OK101_OPEN_PAIRS) {
+        bot.opened = true;
+        bot.openedPairs = true;
+        this._layMelds(bot);
+      }
+    } else {
+      this._layMelds(bot);
+    }
+
+    // Attach (işle) whatever fits, keeping one tile to discard
+    if (bot.opened && !bot.openedPairs) {
+      let progress = true;
+      while (progress && bot.rack.length > 1) {
+        progress = false;
+        for (const t of [...bot.rack]) {
+          if (bot.rack.length <= 1) break;
+          if (this._tryAttach(bot, t)) progress = true;
+        }
+      }
+    }
+    this.state.mustUse = null;
+
+    // Discard: highest-value tile that is not part of a meld; never a joker if avoidable
+    const res = okSolve(bot.rack, def, 'count');
+    const pool = res.deadwood.length ? res.deadwood : bot.rack;
+    const ranked = [...pool].sort((a, b) => {
+      const wa = okTileValue(a, def).wild ? -1 : okFaceValue(a, def);
+      const wb = okTileValue(b, def).wild ? -1 : okFaceValue(b, def);
+      return wb - wa;
+    });
+    const drop = ranked[0];
+    bot.rack = bot.rack.filter((t) => t.id !== drop.id);
+    bot.discard = drop;
+    if (bot.rack.length === 0) {
+      this._finishRound(bot);
+      return true;
+    }
+    return false;
+  }
+
+  _rackPenalty(p) {
+    if (!p.opened) return 202;
+    const pts = p.rack.reduce((s, t) => s + okFaceValue(t, this.state.okeyDef), 0);
+    return p.openedPairs ? pts * 2 : pts;
+  }
+
+  _finishRound(winner) {
+    const lines = [];
     for (const p of this.state.players) {
-      const remPts = p.rack.reduce((s, t) => s + (t.fake ? this.state.okeyDef.num : t.num), 0);
-      p.penalty += p.opened ? remPts : 202;
+      const pen = p === winner ? -101 : this._rackPenalty(p);
+      p.penalty += pen;
+      lines.push(`${p.name}: ${pen > 0 ? '+' : ''}${pen} (Toplam ${p.penalty})`);
     }
     this.state.roundOver = true;
     this.save();
     this.render();
     this.ui.showResultModal({
-      title: 'Deste Bitti!',
-      subtitle: this.state.players.map((p) => `${p.name}: ${p.penalty}`).join(' • '),
+      title: winner ? `${winner.name} Bitti!` : 'Deste Bitti!',
+      subtitle: lines.join(' • '),
+      isWin: !!winner && winner.isHuman,
+      gameId: winner?.isHuman ? this.id : null,
       primaryLabel: 'Yeni El',
       onPrimary: () => this.newRound(this.state.humanCount, true),
     });
+  }
+
+  _tileSpan(t) {
+    const wild = okTileValue(t, this.state.okeyDef).wild;
+    return `<span style="color:${t.hex}${wild ? ';text-decoration:underline;font-weight:900' : ''}">${t.fake ? '★' : t.num}</span>`;
   }
 
   buildDOM() {
@@ -10752,15 +11271,19 @@ class Okey101Game {
         <div class="ok-rack o101-rack" id="o101-rack"></div>
         <div class="ok-actions">
           <button class="btn-secondary" id="o101-draw" type="button">Taş Çek</button>
+          <button class="btn-secondary" id="o101-left" type="button">Yandan Al</button>
           <button class="btn-secondary" id="o101-sort" type="button">Sırala</button>
-          <button class="btn-primary ok-win-btn" id="o101-open" type="button">El Aç (101+)</button>
+          <button class="btn-primary ok-win-btn" id="o101-open" type="button">El Aç</button>
+          <button class="btn-secondary" id="o101-attach" type="button">İşle</button>
           <button class="btn-primary" id="o101-drop" type="button">Yere At</button>
         </div>
       </div>
     `;
     this.stageEl.querySelector('#o101-draw').addEventListener('click', () => this.drawFromDeck());
+    this.stageEl.querySelector('#o101-left').addEventListener('click', () => this.drawFromLeft());
     this.stageEl.querySelector('#o101-sort').addEventListener('click', () => this.sortRack(true));
     this.stageEl.querySelector('#o101-open').addEventListener('click', () => this.openHand());
+    this.stageEl.querySelector('#o101-attach').addEventListener('click', () => this.attachSelected());
     this.stageEl.querySelector('#o101-drop').addEventListener('click', () => this.discardSelected());
 
     this.toolbarEl.innerHTML = `
@@ -10771,25 +11294,37 @@ class Okey101Game {
 
   render() {
     const p = this.activePlayer;
-    const analysis = ok101Analyze(p.rack, this.state.okeyDef);
+    const def = this.state.okeyDef;
+    const best = okSolve(p.rack, def, 'points');
+    const pairCount = okPairs(p.rack, def).pairs.length;
     this.hudEl.querySelector('#o101-pts').textContent = p.opened
-      ? `Açık (+${analysis.totalPoints})`
-      : `${analysis.totalPoints}/101`;
+      ? p.openedPairs ? 'Çift Açık' : 'Açık'
+      : `${best.points}/101 • ${pairCount}Ç`;
     this.hudEl.querySelector('#o101-mode').textContent = `${this.state.humanCount}P+${4 - this.state.humanCount}AI ▾`;
     this.hudEl.querySelector('#o101-pen').textContent = p.penalty;
     this.stageEl.querySelector('#o101-msg').textContent = this.state.message;
     this.stageEl.querySelector('#o101-draw').textContent = `Taş Çek (${this.state.deck.length})`;
+    const leftTile = this.leftPlayer.discard;
+    const leftBtn = this.stageEl.querySelector('#o101-left');
+    leftBtn.innerHTML = leftTile ? `Yandan Al: ${this._tileSpan(leftTile)}` : 'Yandan Al';
+    leftBtn.disabled = !leftTile || this.state.phase !== 'draw';
+    this.stageEl.querySelector('#o101-draw').disabled = this.state.phase !== 'draw';
+    this.stageEl.querySelector('#o101-attach').disabled = !p.opened || p.openedPairs || this.state.phase !== 'discard';
+    this.stageEl.querySelector('#o101-open').textContent = p.opened ? 'Per İndir' : 'El Aç (101+ / 5 Çift)';
 
     this.stageEl.querySelector('#o101-seats').innerHTML = this.state.players
-      .map((pl, i) => `<div class="ok-seat ${i === this.state.currentPlayer ? 'active' : ''}">${pl.name} (${pl.rack.length})</div>`)
+      .map(
+        (pl, i) =>
+          `<div class="ok-seat ${i === this.state.currentPlayer ? 'active' : ''}">${pl.name} (${pl.rack.length})${pl.opened ? ' ✓' : ''} • ${pl.penalty}</div>`
+      )
       .join('');
 
     const tbl = this.stageEl.querySelector('#o101-table');
     if (this.state.tableMelds.length === 0) {
-      tbl.innerHTML = `<span class="o101-empty-lbl">Yerde açık el yok • Okey: <b style="color:${this.state.okeyDef.hex}">${this.state.okeyDef.num}</b></span>`;
+      tbl.innerHTML = `<span class="o101-empty-lbl">Yerde açık el yok • Gösterge: <b style="color:${this.state.indicator.hex}">${this.state.indicator.num}</b> • Okey: <b style="color:${def.hex}">${def.num}</b></span>`;
     } else {
       tbl.innerHTML = this.state.tableMelds
-        .map((grp) => `<div class="o101-meld">${grp.map((t) => `<span style="color:${t.hex}">${t.fake ? '★' : t.num}</span>`).join('')}</div>`)
+        .map((m) => `<div class="o101-meld">${m.tiles.map((t) => this._tileSpan(t)).join('')}</div>`)
         .join('');
     }
 
@@ -10808,8 +11343,9 @@ class Okey101Game {
     p.rack.forEach((tile, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
+      const wild = okTileValue(tile, def).wild;
       btn.className = 'ok-rack-btn' + (this.selectedIdx === idx ? ' selected' : '');
-      btn.innerHTML = `<div class="ok-tile compact" style="color:${tile.hex}"><span>${tile.fake ? '★' : tile.num}</span></div>`;
+      btn.innerHTML = `<div class="ok-tile compact${wild ? ' is-okey' : ''}" style="color:${tile.hex}"><span>${tile.fake ? '★' : tile.num}</span></div>`;
       btn.addEventListener('click', () => {
         if (this.selectedIdx === null) this.selectedIdx = idx;
         else if (this.selectedIdx === idx) this.selectedIdx = null;
@@ -10853,49 +11389,120 @@ function chClone(b) {
   return b.map((r) => [...r]);
 }
 
-function chPseudoMoves(board, r, c) {
+const CH_KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+const CH_KING = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const CH_ROOK_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const CH_BISHOP_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const chInB = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+
+// A position carries everything the rules need beyond the board:
+// castling rights ('KQkq' subset), en-passant target square and the halfmove clock (50-move rule).
+function chPos(state) {
+  return { board: state.board, castle: state.castle, ep: state.ep, half: state.half || 0 };
+}
+
+// Rights for old saves that predate castling support: grant them if king & rook are still home.
+function chDeriveCastle(board) {
+  let s = '';
+  if (board[7][4] === 'wK' && board[7][7] === 'wR') s += 'K';
+  if (board[7][4] === 'wK' && board[7][0] === 'wR') s += 'Q';
+  if (board[0][4] === 'bK' && board[0][7] === 'bR') s += 'k';
+  if (board[0][4] === 'bK' && board[0][0] === 'bR') s += 'q';
+  return s;
+}
+
+// Is square (r,c) attacked by side `by`?
+function chAttacked(board, r, c, by) {
+  const pr = by === 'w' ? r + 1 : r - 1; // white pawns attack upward, so they sit one row below
+  for (const dc of [-1, 1]) {
+    if (chInB(pr, c + dc) && board[pr][c + dc] === by + 'P') return true;
+  }
+  for (const [dr, dc] of CH_KNIGHT) {
+    const nr = r + dr, nc = c + dc;
+    if (chInB(nr, nc) && board[nr][nc] === by + 'N') return true;
+  }
+  for (const [dr, dc] of CH_KING) {
+    const nr = r + dr, nc = c + dc;
+    if (chInB(nr, nc) && board[nr][nc] === by + 'K') return true;
+  }
+  const slide = (dirs, types) => {
+    for (const [dr, dc] of dirs) {
+      let nr = r + dr, nc = c + dc;
+      while (chInB(nr, nc)) {
+        const p = board[nr][nc];
+        if (p) {
+          if (p[0] === by && types.includes(p[1])) return true;
+          break;
+        }
+        nr += dr;
+        nc += dc;
+      }
+    }
+    return false;
+  };
+  return slide(CH_ROOK_DIRS, 'RQ') || slide(CH_BISHOP_DIRS, 'BQ');
+}
+
+function chPseudoMoves(pos, r, c) {
+  const board = pos.board;
   const p = board[r][c];
   if (!p) return [];
   const side = p[0], type = p[1];
   const opp = side === 'w' ? 'b' : 'w';
   const moves = [];
-  const inB = (rr, cc) => rr >= 0 && rr < 8 && cc >= 0 && cc < 8;
+  const add = (tr, tc, extra = {}) => moves.push({ fr: r, fc: c, tr, tc, ...extra });
 
   if (type === 'P') {
     const dir = side === 'w' ? -1 : 1;
     const startR = side === 'w' ? 6 : 1;
-    if (inB(r + dir, c) && !board[r + dir][c]) {
-      moves.push([r + dir, c]);
-      if (r === startR && !board[r + 2 * dir][c]) moves.push([r + 2 * dir, c]);
+    const lastR = side === 'w' ? 0 : 7;
+    const pawnTo = (tr, tc) => {
+      if (tr === lastR) for (const promo of ['Q', 'R', 'B', 'N']) add(tr, tc, { promo });
+      else add(tr, tc);
+    };
+    if (chInB(r + dir, c) && !board[r + dir][c]) {
+      pawnTo(r + dir, c);
+      if (r === startR && !board[r + 2 * dir][c]) add(r + 2 * dir, c, { double: true });
     }
     for (const dc of [-1, 1]) {
-      if (inB(r + dir, c + dc) && board[r + dir][c + dc]?.[0] === opp) {
-        moves.push([r + dir, c + dc]);
-      }
+      const tr = r + dir, tc = c + dc;
+      if (!chInB(tr, tc)) continue;
+      if (board[tr][tc]?.[0] === opp) pawnTo(tr, tc);
+      else if (pos.ep && pos.ep[0] === tr && pos.ep[1] === tc) add(tr, tc, { ep: true });
     }
-  } else if (type === 'N') {
-    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+  } else if (type === 'N' || type === 'K') {
+    for (const [dr, dc] of type === 'N' ? CH_KNIGHT : CH_KING) {
       const nr = r + dr, nc = c + dc;
-      if (inB(nr, nc) && board[nr][nc]?.[0] !== side) moves.push([nr, nc]);
+      if (chInB(nr, nc) && board[nr][nc]?.[0] !== side) add(nr, nc);
     }
-  } else if (type === 'K') {
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (!dr && !dc) continue;
-        const nr = r + dr, nc = c + dc;
-        if (inB(nr, nc) && board[nr][nc]?.[0] !== side) moves.push([nr, nc]);
+    if (type === 'K') {
+      const home = side === 'w' ? 7 : 0;
+      const castle = pos.castle || '';
+      const kFlag = side === 'w' ? 'K' : 'k';
+      const qFlag = side === 'w' ? 'Q' : 'q';
+      if (r === home && c === 4 && !chAttacked(board, home, 4, opp)) {
+        if (
+          castle.includes(kFlag) && board[home][7] === side + 'R' &&
+          !board[home][5] && !board[home][6] &&
+          !chAttacked(board, home, 5, opp) && !chAttacked(board, home, 6, opp)
+        ) add(home, 6, { castle: 'K' });
+        if (
+          castle.includes(qFlag) && board[home][0] === side + 'R' &&
+          !board[home][1] && !board[home][2] && !board[home][3] &&
+          !chAttacked(board, home, 3, opp) && !chAttacked(board, home, 2, opp)
+        ) add(home, 2, { castle: 'Q' });
       }
     }
   } else {
     const dirs = [];
-    if (type === 'R' || type === 'Q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
-    if (type === 'B' || type === 'Q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+    if (type === 'R' || type === 'Q') dirs.push(...CH_ROOK_DIRS);
+    if (type === 'B' || type === 'Q') dirs.push(...CH_BISHOP_DIRS);
     for (const [dr, dc] of dirs) {
       let nr = r + dr, nc = c + dc;
-      while (inB(nr, nc)) {
-        if (!board[nr][nc]) moves.push([nr, nc]);
+      while (chInB(nr, nc)) {
+        if (!board[nr][nc]) add(nr, nc);
         else {
-          if (board[nr][nc][0] === opp) moves.push([nr, nc]);
+          if (board[nr][nc][0] === opp) add(nr, nc);
           break;
         }
         nr += dr;
@@ -10906,48 +11513,80 @@ function chPseudoMoves(board, r, c) {
   return moves;
 }
 
-function chApply(board, fr, fc, tr, tc) {
-  const next = chClone(board);
-  let piece = next[fr][fc];
-  next[fr][fc] = null;
-  if (piece === 'wP' && tr === 0) piece = 'wQ';
-  if (piece === 'bP' && tr === 7) piece = 'bQ';
-  next[tr][tc] = piece;
-  return next;
+function chApply(pos, m) {
+  const board = chClone(pos.board);
+  const moving = board[m.fr][m.fc];
+  const side = moving[0];
+  const captured = board[m.tr][m.tc];
+  board[m.fr][m.fc] = null;
+  if (m.ep) board[m.fr][m.tc] = null; // en passant removes the pawn that just passed
+  board[m.tr][m.tc] = m.promo ? side + m.promo : moving;
+  if (m.castle) {
+    const row = m.fr;
+    if (m.castle === 'K') { board[row][5] = board[row][7]; board[row][7] = null; }
+    else { board[row][3] = board[row][0]; board[row][0] = null; }
+  }
+
+  let castle = pos.castle || '';
+  const strip = (flags) => { for (const f of flags) castle = castle.replace(f, ''); };
+  if (moving[1] === 'K') strip(side === 'w' ? 'KQ' : 'kq');
+  for (const [r, c] of [[m.fr, m.fc], [m.tr, m.tc]]) {
+    if (r === 7 && c === 0) strip('Q');
+    if (r === 7 && c === 7) strip('K');
+    if (r === 0 && c === 0) strip('q');
+    if (r === 0 && c === 7) strip('k');
+  }
+
+  return {
+    board,
+    castle,
+    ep: m.double ? [(m.fr + m.tr) / 2, m.fc] : null,
+    half: moving[1] === 'P' || captured || m.ep ? 0 : (pos.half || 0) + 1,
+  };
 }
 
 function chInCheck(board, side) {
-  let kr = -1, kc = -1;
-  const opp = side === 'w' ? 'b' : 'w';
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
-      if (board[r][c] === side + 'K') { kr = r; kc = c; }
+      if (board[r][c] === side + 'K') return chAttacked(board, r, c, side === 'w' ? 'b' : 'w');
     }
   }
-  if (kr === -1) return true;
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      if (board[r][c]?.[0] === opp) {
-        const ms = chPseudoMoves(board, r, c);
-        if (ms.some(([mr, mc]) => mr === kr && mc === kc)) return true;
-      }
-    }
-  }
-  return false;
+  return true;
 }
 
-function chLegalMoves(board, side) {
+function chLegalMoves(pos, side) {
   const res = [];
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
-      if (board[r][c]?.[0] !== side) continue;
-      for (const [tr, tc] of chPseudoMoves(board, r, c)) {
-        const next = chApply(board, r, c, tr, tc);
-        if (!chInCheck(next, side)) res.push({ fr: r, fc: c, tr, tc });
+      if (pos.board[r][c]?.[0] !== side) continue;
+      for (const m of chPseudoMoves(pos, r, c)) {
+        if (!chInCheck(chApply(pos, m).board, side)) res.push(m);
       }
     }
   }
   return res;
+}
+
+// Dead positions: K v K, K+minor v K, or only bishops all on the same square colour.
+function chInsufficientMaterial(board) {
+  const minors = [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (!p || p[1] === 'K') continue;
+      if (p[1] === 'P' || p[1] === 'R' || p[1] === 'Q') return false;
+      minors.push({ type: p[1], sq: (r + c) % 2 });
+    }
+  }
+  if (minors.length <= 1) return true;
+  return minors.every((m) => m.type === 'B' && m.sq === minors[0].sq);
+}
+
+function chPosKey(pos, turn) {
+  return (
+    pos.board.map((row) => row.map((p) => p || '.').join('')).join('/') +
+    turn + (pos.castle || '-') + (pos.ep ? pos.ep.join(',') : '-')
+  );
 }
 
 function chEvaluate(board) {
@@ -10956,7 +11595,7 @@ function chEvaluate(board) {
     for (let c = 0; c < 8; c++) {
       const p = board[r][c];
       if (!p) continue;
-      const centerBonus = (3.5 - Math.abs(c - 3.5)) * 8 + (3.5 - Math.abs(r - 3.5)) * 6;
+      const centerBonus = p[1] === 'K' ? 0 : (3.5 - Math.abs(c - 3.5)) * 8 + (3.5 - Math.abs(r - 3.5)) * 6;
       const val = CH_VALS[p[1]] + centerBonus;
       score += p[0] === 'b' ? val : -val;
     }
@@ -10964,20 +11603,19 @@ function chEvaluate(board) {
   return score;
 }
 
-function chMinimax(board, depth, alpha, beta, maximizing) {
+function chMinimax(pos, depth, alpha, beta, maximizing) {
   const side = maximizing ? 'b' : 'w';
-  const moves = chLegalMoves(board, side);
-  if (depth === 0 || moves.length === 0) {
-    if (moves.length === 0) {
-      if (chInCheck(board, side)) return maximizing ? -99999 : 99999;
-      return 0;
-    }
-    return chEvaluate(board);
+  const moves = chLegalMoves(pos, side);
+  if (moves.length === 0) {
+    // Faster mates score higher (depth remaining is larger)
+    if (chInCheck(pos.board, side)) return maximizing ? -99999 - depth : 99999 + depth;
+    return 0;
   }
+  if (depth === 0) return chEvaluate(pos.board);
   if (maximizing) {
     let best = -Infinity;
     for (const m of moves) {
-      const val = chMinimax(chApply(board, m.fr, m.fc, m.tr, m.tc), depth - 1, alpha, beta, false);
+      const val = chMinimax(chApply(pos, m), depth - 1, alpha, beta, false);
       best = Math.max(best, val);
       alpha = Math.max(alpha, val);
       if (beta <= alpha) break;
@@ -10986,7 +11624,7 @@ function chMinimax(board, depth, alpha, beta, maximizing) {
   } else {
     let best = Infinity;
     for (const m of moves) {
-      const val = chMinimax(chApply(board, m.fr, m.fc, m.tr, m.tc), depth - 1, alpha, beta, true);
+      const val = chMinimax(chApply(pos, m), depth - 1, alpha, beta, true);
       best = Math.min(best, val);
       beta = Math.min(beta, val);
       if (beta <= alpha) break;
@@ -10994,6 +11632,8 @@ function chMinimax(board, depth, alpha, beta, maximizing) {
     return best;
   }
 }
+
+const CH_PROMO_NAMES = { Q: 'Vezir', R: 'Kale', B: 'Fil', N: 'At' };
 class ChessGame {
   constructor({ hudEl, stageEl, toolbarEl, ui, gameDef, initialDifficulty }) {
     this.id = 'chess';
@@ -11011,20 +11651,30 @@ class ChessGame {
     const saved = Storage.loadGameState(this.id);
     if (!this.initialDifficulty && saved && Array.isArray(saved.board) && !saved.gameOver && !saved.won) {
       this.state = saved;
+      if (typeof this.state.castle !== 'string') this.state.castle = chDeriveCastle(this.state.board);
+      if (this.state.ep === undefined) this.state.ep = null;
+      if (typeof this.state.half !== 'number') this.state.half = 0;
+      if (!Array.isArray(this.state.reps)) this.state.reps = [];
     } else {
       this.startNew(this.initialDifficulty || 'easy', false);
     }
     this.buildDOM();
     this.render();
+    if (this.state.mode !== 'pvp' && this.state.turn === 'b') setTimeout(() => this._aiMove(), 240);
   }
 
   destroy() { this.destroyed = true; }
 
   startNew(difficulty, renderNow = true) {
+    const board = chInitialBoard();
     this.state = {
       difficulty,
       mode: this.state?.mode || 'ai', // 'ai' | 'pvp'
-      board: chInitialBoard(),
+      board,
+      castle: 'KQkq',
+      ep: null,
+      half: 0,
+      reps: [],
       turn: 'w',
       lastMove: null,
       moves: 0,
@@ -11032,6 +11682,7 @@ class ChessGame {
       gameOver: false,
       won: false,
     };
+    this.state.reps.push(chPosKey(chPos(this.state), 'w'));
     this.selected = null;
     this.validTargets = [];
     this.save();
@@ -11045,37 +11696,40 @@ class ChessGame {
     Storage.saveGameState(this.id, { ...this.state, history: this.state.history.slice(-20) });
   }
 
+  // Apply a legal move to the game state (board + rights + clocks + repetition record)
+  _commitMove(m) {
+    const next = chApply(chPos(this.state), m);
+    this.state.board = next.board;
+    this.state.castle = next.castle;
+    this.state.ep = next.ep;
+    this.state.half = next.half;
+    this.state.lastMove = m;
+    const nextSide = this.state.turn === 'w' ? 'b' : 'w';
+    if (next.half === 0) this.state.reps = []; // irreversible move: earlier positions can't repeat
+    this.state.reps.push(chPosKey(next, nextSide));
+    if (this.state.reps.length > 120) this.state.reps.shift();
+    if (m.castle) this.ui.showToast(m.castle === 'K' ? 'Kısa Rok' : 'Uzun Rok', 900);
+    else if (m.ep) this.ui.showToast('Geçerken Alma!', 900);
+  }
+
   tapCell(r, c) {
     if (this.state.gameOver || this.state.won) return;
     if (this.state.mode !== 'pvp' && this.state.turn !== 'w') return;
 
     const activeSide = this.state.turn;
-    const nextSide = activeSide === 'w' ? 'b' : 'w';
-
-    const match = this.validTargets.find((m) => m.tr === r && m.tc === c);
-    if (match) {
-      this.state.history.push({ board: chClone(this.state.board), turn: activeSide });
-      this.state.board = chApply(this.state.board, match.fr, match.fc, match.tr, match.tc);
-      this.state.lastMove = match;
-      this.state.moves += 1;
-      this.selected = null;
-      this.validTargets = [];
-      this.ui.sound?.place();
-
-      if (this._checkEnd(nextSide)) return;
-      this.state.turn = nextSide;
-      this.save();
-      this.render();
-
-      if (this.state.mode !== 'pvp' && nextSide === 'b') {
-        setTimeout(() => this._aiMove(), 240);
+    const matches = this.validTargets.filter((m) => m.tr === r && m.tc === c);
+    if (matches.length) {
+      if (matches.length > 1 && matches[0].promo) {
+        this._askPromotion(matches);
+        return;
       }
+      this._playerMove(matches[0], activeSide);
       return;
     }
 
     if (this.state.board[r][c]?.[0] === activeSide) {
       this.selected = [r, c];
-      this.validTargets = chLegalMoves(this.state.board, activeSide).filter((m) => m.fr === r && m.fc === c);
+      this.validTargets = chLegalMoves(chPos(this.state), activeSide).filter((m) => m.fr === r && m.fc === c);
       this.ui.sound?.tap();
       this.render();
     } else {
@@ -11085,9 +11739,62 @@ class ChessGame {
     }
   }
 
+  _askPromotion(matches) {
+    const side = this.state.turn;
+    this.ui.showModal(
+      `
+        <h2 class="modal-title">Piyon Terfisi</h2>
+        <p class="modal-subtitle">Piyonun hangi taşa dönüşsün?</p>
+        <div class="diff-list">
+          ${['Q', 'R', 'B', 'N']
+            .map((t) => `<button class="diff-btn" data-promo="${t}" type="button"><span>${CH_GLYPHS[side + t]} ${CH_PROMO_NAMES[t]}</span></button>`)
+            .join('')}
+        </div>
+      `,
+      (card, close) => {
+        card.querySelectorAll('[data-promo]').forEach((b) =>
+          b.addEventListener('click', () => {
+            close();
+            const m = matches.find((x) => x.promo === b.dataset.promo);
+            if (m && !this.state.gameOver && this.state.turn === side) this._playerMove(m, side);
+          })
+        );
+      }
+    );
+  }
+
+  _playerMove(match, activeSide) {
+    const nextSide = activeSide === 'w' ? 'b' : 'w';
+    this.state.history.push({
+      board: chClone(this.state.board),
+      turn: activeSide,
+      castle: this.state.castle,
+      ep: this.state.ep,
+      half: this.state.half,
+      reps: [...this.state.reps],
+      lastMove: this.state.lastMove,
+      moves: this.state.moves,
+    });
+    this._commitMove(match);
+    this.state.moves += 1;
+    this.selected = null;
+    this.validTargets = [];
+    this.ui.sound?.place();
+
+    if (this._checkEnd(nextSide)) return;
+    this.state.turn = nextSide;
+    this.save();
+    this.render();
+
+    if (this.state.mode !== 'pvp' && nextSide === 'b') {
+      setTimeout(() => this._aiMove(), 240);
+    }
+  }
+
   _aiMove() {
-    if (this.destroyed || this.state.gameOver || this.state.won) return;
-    const moves = chLegalMoves(this.state.board, 'b');
+    if (this.destroyed || this.state.gameOver || this.state.won || this.state.turn !== 'b') return;
+    const pos = chPos(this.state);
+    const moves = chLegalMoves(pos, 'b');
     if (!moves.length) {
       this._checkEnd('b');
       return;
@@ -11100,9 +11807,7 @@ class ChessGame {
       const depth = CH_DEPTH[this.state.difficulty] || 2;
       let bestScore = -Infinity;
       for (const m of moves) {
-        const val =
-          chMinimax(chApply(this.state.board, m.fr, m.fc, m.tr, m.tc), depth - 1, -Infinity, Infinity, false) +
-          (Math.random() - 0.5) * 6;
+        const val = chMinimax(chApply(pos, m), depth - 1, -Infinity, Infinity, false) + (Math.random() - 0.5) * 6;
         if (val > bestScore) {
           bestScore = val;
           chosen = m;
@@ -11110,8 +11815,7 @@ class ChessGame {
       }
     }
 
-    this.state.board = chApply(this.state.board, chosen.fr, chosen.fc, chosen.tr, chosen.tc);
-    this.state.lastMove = chosen;
+    this._commitMove(chosen);
     this.state.turn = 'w';
     this.ui.sound?.place();
     if (!this._checkEnd('w')) {
@@ -11120,23 +11824,47 @@ class ChessGame {
     }
   }
 
+  _drawReason() {
+    if (chInsufficientMaterial(this.state.board)) return 'Yetersiz materyal — mat mümkün değil.';
+    if ((this.state.half || 0) >= 100) return '50 hamle kuralı — piyon hamlesi veya taş alma olmadı.';
+    const key = this.state.reps[this.state.reps.length - 1];
+    if (key && this.state.reps.filter((k) => k === key).length >= 3) return 'Aynı pozisyon 3 kez tekrarlandı.';
+    return null;
+  }
+
   _checkEnd(nextSide) {
-    const moves = chLegalMoves(this.state.board, nextSide);
-    if (moves.length > 0) return false;
+    const moves = chLegalMoves(chPos(this.state), nextSide);
+    if (moves.length > 0) {
+      const reason = this._drawReason();
+      if (!reason) return false;
+      this.state.turn = nextSide;
+      this.state.gameOver = true;
+      this.save();
+      this.render();
+      this.ui.showResultModal({
+        title: 'Berabere!',
+        subtitle: reason,
+        primaryLabel: 'Yeni Oyun',
+        onPrimary: () => this.startNew(this.state.difficulty, true),
+      });
+      return true;
+    }
+    this.state.turn = nextSide;
     const inChk = chInCheck(this.state.board, nextSide);
-    if (inChk && nextSide === 'b') {
+    const pvp = this.state.mode === 'pvp';
+    if (inChk && (nextSide === 'b' || pvp)) {
       this.state.won = true;
       this.save();
       this.render();
       this.ui.showResultModal({
-        title: 'Şah Mat! Kazandın!',
-        subtitle: `${DIFFICULTY_LABELS[this.state.difficulty]} • Hamle: ${this.state.moves}`,
+        title: pvp ? `Şah Mat! ${nextSide === 'b' ? 'Beyaz' : 'Siyah'} Kazandı!` : 'Şah Mat! Kazandın!',
+        subtitle: `${pvp ? '2 Kişilik' : DIFFICULTY_LABELS[this.state.difficulty]} • Hamle: ${this.state.moves}`,
         isWin: true,
         gameId: this.id,
         primaryLabel: 'Yeni Oyun',
         onPrimary: () => this.ui.promptDifficulty(this.gameDef, (d) => this.startNew(d, true)),
       });
-    } else if (inChk && nextSide === 'w') {
+    } else if (inChk) {
       this.state.gameOver = true;
       this.save();
       this.render();
@@ -11152,7 +11880,7 @@ class ChessGame {
       this.render();
       this.ui.showResultModal({
         title: 'Pat — Berabere!',
-        subtitle: 'Yapılacak geçerli hamle kalmadı.',
+        subtitle: 'Şahta olmayan taraf için geçerli hamle kalmadı.',
         primaryLabel: 'Yeni Oyun',
         onPrimary: () => this.startNew(this.state.difficulty, true),
       });
@@ -11165,6 +11893,12 @@ class ChessGame {
     const prev = this.state.history.pop();
     this.state.board = prev.board || prev;
     this.state.turn = prev.turn || 'w';
+    this.state.castle = typeof prev.castle === 'string' ? prev.castle : chDeriveCastle(this.state.board);
+    this.state.ep = prev.ep || null;
+    this.state.half = prev.half || 0;
+    this.state.reps = prev.reps || [];
+    this.state.lastMove = prev.lastMove || null;
+    if (typeof prev.moves === 'number') this.state.moves = prev.moves;
     this.selected = null;
     this.validTargets = [];
     this.save();
@@ -11218,8 +11952,8 @@ class ChessGame {
         ) {
           cell.classList.add('last-move');
         }
-        const isTarget = this.validTargets.some((m) => m.tr === r && m.tc === c);
-        if (isTarget) cell.classList.add(this.state.board[r][c] ? 'capture' : 'valid');
+        const target = this.validTargets.find((m) => m.tr === r && m.tc === c);
+        if (target) cell.classList.add(this.state.board[r][c] || target.ep ? 'capture' : 'valid');
 
         const piece = this.state.board[r][c];
         if (piece) {
@@ -13241,11 +13975,13 @@ class UnoGame {
     const saved = Storage.loadGameState(this.id);
     if (saved && Array.isArray(saved.players) && !saved.won) {
       this.state = saved;
+      if (this.state.drawnIdx === undefined) this.state.drawnIdx = null;
     } else {
       this.newGame(false);
     }
     this.buildDOM();
     this.render();
+    if (!this.state.won && this.state.turn !== 0) setTimeout(() => this._botStep(), 420);
   }
 
   destroy() {
@@ -13260,7 +13996,8 @@ class UnoGame {
       { name: 'Bot 2', isHuman: false, hand: deck.splice(0, 7) },
       { name: 'Bot 3', isHuman: false, hand: deck.splice(0, 7) },
     ];
-    let firstIdx = deck.findIndex((c) => c.color !== 'wild');
+    // Starting card must be a plain number card
+    let firstIdx = deck.findIndex((c) => c.color !== 'wild' && /^\d$/.test(c.val));
     const topCard = deck.splice(firstIdx >= 0 ? firstIdx : 0, 1)[0];
 
     this.state = {
@@ -13270,6 +14007,7 @@ class UnoGame {
       players,
       turn: 0,
       dir: 1,
+      drawnIdx: null, // index of a just-drawn playable card the human may play (or pass)
       won: false,
       message: 'Sıra sende! Uyan bir kart oyna veya kart çek.',
     };
@@ -13284,25 +14022,47 @@ class UnoGame {
   _drawCard(pIdx, count = 1) {
     for (let k = 0; k < count; k++) {
       if (this.state.deck.length === 0) {
+        // Reshuffle the discard pile (except the top card) into a new deck
         const top = this.state.discard.pop();
-        this.state.deck = this.state.discard;
+        const pile = this.state.discard;
+        for (let i = pile.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pile[i], pile[j]] = [pile[j], pile[i]];
+        }
+        this.state.deck = pile;
         this.state.discard = [top];
       }
       if (this.state.deck.length) this.state.players[pIdx].hand.push(this.state.deck.pop());
     }
   }
 
-  canPlay(card) {
+  canPlay(card, hand = null) {
     const top = this.state.discard[this.state.discard.length - 1];
+    if (card.val === '+4') {
+      // Wild Draw Four is only legal when you hold no card of the active colour
+      const h = hand || this.state.players[0].hand;
+      return !h.some((c) => c !== card && c.color === this.state.activeColor);
+    }
     return card.color === 'wild' || card.color === this.state.activeColor || card.val === top.val;
+  }
+
+  _bestColor(hand) {
+    const counts = {};
+    for (const c of hand) if (c.color !== 'wild') counts[c.color] = (counts[c.color] || 0) + 1;
+    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    return best ? best[0] : UNO_COLORS[Math.floor(Math.random() * 4)].id;
   }
 
   playHumanCard(idx) {
     if (this.state.won || this.state.turn !== 0) return;
+    if (this.state.drawnIdx !== null && this.state.drawnIdx !== idx) {
+      this.ui.showToast('Sadece çektiğin kartı oynayabilir veya Pas diyebilirsin');
+      return;
+    }
     const card = this.state.players[0].hand[idx];
     if (!this.canPlay(card)) {
       this.ui.sound?.error();
-      this.ui.showToast('Bu kart oynanamaz!');
+      this.ui.showToast(card.val === '+4' ? '+4 sadece elinde aktif renk yokken oynanabilir!' : 'Bu kart oynanamaz!');
       return;
     }
 
@@ -13330,6 +14090,7 @@ class UnoGame {
 
   _executePlay(pIdx, cardIdx, chosenColor) {
     const p = this.state.players[pIdx];
+    if (pIdx === 0) this.state.drawnIdx = null;
     const [card] = p.hand.splice(cardIdx, 1);
     this.state.discard.push(card);
     this.state.activeColor = chosenColor;
@@ -13377,8 +14138,27 @@ class UnoGame {
 
   drawForHuman() {
     if (this.state.won || this.state.turn !== 0) return;
+    if (this.state.drawnIdx !== null) {
+      // Second tap = pass after drawing a playable card
+      this.state.drawnIdx = null;
+      this._passHuman();
+      return;
+    }
+    const hand = this.state.players[0].hand;
+    const before = hand.length;
     this._drawCard(0, 1);
     this.ui.sound?.tap();
+    if (hand.length > before && this.canPlay(hand[hand.length - 1])) {
+      this.state.drawnIdx = hand.length - 1;
+      this.state.message = 'Çektiğin kart oynanabilir: oyna veya PAS de.';
+      this.save();
+      this.render();
+      return;
+    }
+    this._passHuman();
+  }
+
+  _passHuman() {
     this.state.turn = (0 + this.state.dir + 4) % 4;
     this.state.message = 'Kart çektin, sıra rakiplerde...';
     this.save();
@@ -13390,14 +14170,23 @@ class UnoGame {
     if (this.destroyed || this.state.won || this.state.turn === 0) return;
     const idx = this.state.turn;
     const bot = this.state.players[idx];
-    const playIdx = bot.hand.findIndex((c) => this.canPlay(c));
+    // Prefer coloured cards, keep wilds for later
+    let playIdx = bot.hand.findIndex((c) => c.color !== 'wild' && this.canPlay(c, bot.hand));
+    if (playIdx < 0) playIdx = bot.hand.findIndex((c) => this.canPlay(c, bot.hand));
+    if (playIdx < 0) {
+      // Draw one; play it straight away if it fits
+      const before = bot.hand.length;
+      this._drawCard(idx, 1);
+      if (bot.hand.length > before && this.canPlay(bot.hand[bot.hand.length - 1], bot.hand)) {
+        playIdx = bot.hand.length - 1;
+      }
+    }
     if (playIdx >= 0) {
       const card = bot.hand[playIdx];
-      const col = card.color === 'wild' ? UNO_COLORS[Math.floor(Math.random() * 4)].id : card.color;
+      const col = card.color === 'wild' ? this._bestColor(bot.hand.filter((_, i) => i !== playIdx)) : card.color;
       this.state.message = `${bot.name} ${card.val} oynadı.`;
       this._executePlay(idx, playIdx, col);
     } else {
-      this._drawCard(idx, 1);
       this.state.message = `${bot.name} kart çekti.`;
       this.state.turn = (idx + this.state.dir + 4) % 4;
       this.save();
@@ -13438,6 +14227,7 @@ class UnoGame {
     colEl.textContent = colObj.name;
     colEl.style.color = colObj.hex;
     this.hudEl.querySelector('#uno-deck').textContent = this.state.deck.length;
+    this.stageEl.querySelector('#uno-draw').textContent = this.state.drawnIdx != null ? 'PAS' : 'ÇEK';
 
     this.stageEl.querySelector('#uno-bots').innerHTML = this.state.players
       .map((p, i) => `<div class="ok-seat ${i === this.state.turn ? 'active' : ''}">${p.name}: ${p.hand.length}</div>`)
@@ -13452,7 +14242,8 @@ class UnoGame {
     this.state.players[0].hand.forEach((c, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      const playable = this.state.turn === 0 && this.canPlay(c);
+      const playable =
+        this.state.turn === 0 && this.canPlay(c) && (this.state.drawnIdx === null || this.state.drawnIdx === idx);
       btn.className = 'uno-card hand-card' + (playable ? ' playable' : '');
       btn.style.background = c.hex;
       btn.textContent = c.val;
@@ -13475,13 +14266,16 @@ function ckInitialBoard() {
   return b;
 }
 
-function ckGetMoves(board, side) {
+// `only` restricts generation to one piece (used while a multi-jump chain is in progress).
+// Captures are mandatory: if any capture exists, only captures are returned.
+function ckGetMoves(board, side, only = null) {
   const captures = [];
   const normals = [];
   const inB = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
 
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
+      if (only && (only[0] !== r || only[1] !== c)) continue;
       const p = board[r][c];
       if (!p || p.side !== side) continue;
       const dirs = p.king ? [[-1,-1],[-1,1],[1,-1],[1,1]] : side === 'w' ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]];
@@ -13499,7 +14293,24 @@ function ckGetMoves(board, side) {
       }
     }
   }
+  if (only) return captures; // a chain may only continue by capturing
   return captures.length ? captures : normals;
+}
+
+// Would a piece of `side` standing on (r,c) be capturable right away?
+function ckIsExposed(board, r, c, side) {
+  const opp = side === 'w' ? 'b' : 'w';
+  const inB = (rr, cc) => rr >= 0 && rr < 8 && cc >= 0 && cc < 8;
+  for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+    const ar = r + dr, ac = c + dc; // attacker square
+    const lr = r - dr, lc = c - dc; // landing square behind us
+    if (!inB(ar, ac) || !inB(lr, lc)) continue;
+    const a = board[ar][ac];
+    if (!a || a.side !== opp || board[lr][lc]) continue;
+    const forward = opp === 'w' ? -1 : 1;
+    if (a.king || -dr === forward) return true;
+  }
+  return false;
 }
 class CheckersGame {
   constructor({ hudEl, stageEl, toolbarEl, ui }) {
@@ -13519,8 +14330,13 @@ class CheckersGame {
     } else {
       this.reset('ai', false);
     }
+    if (this.state.chain) {
+      this.selected = [...this.state.chain];
+      this.targets = ckGetMoves(this.state.board, this.state.turn, this.state.chain);
+    }
     this.buildDOM();
     this.render();
+    if (this.state.mode === 'ai' && this.state.turn === 'b') setTimeout(() => this._aiMove(), 280);
   }
 
   destroy() { this.destroyed = true; }
@@ -13530,6 +14346,7 @@ class CheckersGame {
       mode,
       board: ckInitialBoard(),
       turn: 'w',
+      chain: null,
       over: false,
     };
     this.selected = null;
@@ -13542,14 +14359,48 @@ class CheckersGame {
     Storage.saveGameState(this.id, this.state);
   }
 
+  // Applies one step. Returns true when the same piece must keep jumping (multi-jump chain).
   _applyMove(m) {
     const p = this.state.board[m.fr][m.fc];
     this.state.board[m.fr][m.fc] = null;
     if (m.cap) this.state.board[m.cap[0]][m.cap[1]] = null;
-    if (p.side === 'w' && m.tr === 0) p.king = true;
-    if (p.side === 'b' && m.tr === 7) p.king = true;
+    let crowned = false;
+    if (!p.king && ((p.side === 'w' && m.tr === 0) || (p.side === 'b' && m.tr === 7))) {
+      p.king = true;
+      crowned = true;
+    }
     this.state.board[m.tr][m.tc] = p;
     this.ui.sound?.place();
+    // A capture continues if the same piece can capture again; being crowned ends the turn.
+    if (m.cap && !crowned && ckGetMoves(this.state.board, p.side, [m.tr, m.tc]).length) {
+      this.state.chain = [m.tr, m.tc];
+      return true;
+    }
+    this.state.chain = null;
+    return false;
+  }
+
+  // Called after a side finishes its turn. Returns true when the game ended.
+  _finishTurn() {
+    const mover = this.state.turn;
+    const next = mover === 'w' ? 'b' : 'w';
+    if (ckGetMoves(this.state.board, next).length === 0) {
+      this.state.over = true;
+      this.save();
+      this.render();
+      const aiWon = this.state.mode === 'ai' && mover === 'b';
+      this.ui.showResultModal({
+        title: aiWon ? 'Yapay Zeka Kazandı!' : mover === 'w' ? 'Beyaz Kazandı!' : 'Siyah Kazandı!',
+        subtitle: aiWon ? 'Yeni oyunda rövanşı al!' : 'Rakibin hamlesi kalmadı.',
+        isWin: !aiWon,
+        gameId: aiWon ? undefined : this.id,
+        primaryLabel: aiWon ? 'Tekrar Oyna' : 'Yeni Oyun',
+        onPrimary: () => this.reset(this.state.mode, true),
+      });
+      return true;
+    }
+    this.state.turn = next;
+    return false;
   }
 
   tap(r, c) {
@@ -13558,37 +14409,33 @@ class CheckersGame {
 
     const match = this.targets.find((m) => m.tr === r && m.tc === c);
     if (match) {
-      this._applyMove(match);
-      this.selected = null;
-      this.targets = [];
-      const next = this.state.turn === 'w' ? 'b' : 'w';
-      if (ckGetMoves(this.state.board, next).length === 0) {
-        this.state.over = true;
+      const again = this._applyMove(match);
+      if (again) {
+        // Must keep jumping with the same piece
+        this.selected = [...this.state.chain];
+        this.targets = ckGetMoves(this.state.board, this.state.turn, this.state.chain);
+        this.ui.showToast('Tekrar ye!', 800);
         this.save();
         this.render();
-        this.ui.showResultModal({
-          title: this.state.turn === 'w' ? 'Beyaz Kazandı!' : 'Siyah Kazandı!',
-          subtitle: 'Rakibin hamlesi kalmadı.',
-          isWin: this.state.turn === 'w',
-          gameId: this.id,
-          primaryLabel: 'Yeni Oyun',
-          onPrimary: () => this.reset(this.state.mode, true),
-        });
         return;
       }
-      this.state.turn = next;
+      this.selected = null;
+      this.targets = [];
+      if (this._finishTurn()) return;
       this.save();
       this.render();
-      if (this.state.mode === 'ai' && next === 'b') {
+      if (this.state.mode === 'ai' && this.state.turn === 'b') {
         setTimeout(() => this._aiMove(), 280);
       }
       return;
     }
 
+    if (this.state.chain) return; // mid-chain: only the jumping piece may move
     if (this.state.board[r][c]?.side === this.state.turn) {
       const all = ckGetMoves(this.state.board, this.state.turn);
       this.targets = all.filter((m) => m.fr === r && m.fc === c);
       this.selected = this.targets.length ? [r, c] : null;
+      if (!this.targets.length && all.some((m) => m.cap)) this.ui.showToast('Taş yemek zorunlu!', 1000);
       this.ui.sound?.tap();
       this.render();
     } else {
@@ -13598,25 +14445,39 @@ class CheckersGame {
     }
   }
 
+  _aiPick(moves) {
+    const scored = moves.map((m) => {
+      const b = this.state.board.map((row) => row.map((x) => (x ? { ...x } : null)));
+      const p = b[m.fr][m.fc];
+      b[m.fr][m.fc] = null;
+      if (m.cap) b[m.cap[0]][m.cap[1]] = null;
+      b[m.tr][m.tc] = p;
+      let s = Math.random();
+      if (m.cap) s += 5;
+      if (!p.king && m.tr === 7) s += 4;
+      if (ckIsExposed(b, m.tr, m.tc, 'b')) s -= 6;
+      return { m, s };
+    });
+    scored.sort((a, b) => b.s - a.s);
+    return scored[0].m;
+  }
+
   _aiMove() {
-    if (this.destroyed || this.state.over) return;
-    const moves = ckGetMoves(this.state.board, 'b');
-    if (!moves.length) return;
-    const pick = moves[Math.floor(Math.random() * moves.length)];
-    this._applyMove(pick);
-    if (ckGetMoves(this.state.board, 'w').length === 0) {
-      this.state.over = true;
-      this.save();
-      this.render();
-      this.ui.showResultModal({
-        title: 'Yapay Zeka Kazandı!',
-        subtitle: 'Yeni oyunda rövanşı al!',
-        primaryLabel: 'Tekrar Oyna',
-        onPrimary: () => this.reset(this.state.mode, true),
-      });
+    if (this.destroyed || this.state.over || this.state.turn !== 'b') return;
+    const moves = ckGetMoves(this.state.board, 'b', this.state.chain);
+    if (!moves.length) {
+      this.state.chain = null;
+      if (!this._finishTurn()) { this.save(); this.render(); }
       return;
     }
-    this.state.turn = 'w';
+    const again = this._applyMove(this._aiPick(moves));
+    this.save();
+    this.render();
+    if (again) {
+      setTimeout(() => this._aiMove(), 320);
+      return;
+    }
+    if (this._finishTurn()) return;
     this.save();
     this.render();
   }
@@ -13669,6 +14530,157 @@ function bgInitialPoints() {
   set(0, 'b', 2); set(11, 'b', 5); set(16, 'b', 3); set(18, 'b', 5);
   return pts;
 }
+
+// ---- Pure rules helpers on a lightweight position { points, bar, off } ----
+function bgClonePos(pos) {
+  return {
+    points: pos.points.map((p) => ({ side: p.side, count: p.count })),
+    bar: { ...pos.bar },
+    off: { ...pos.off },
+  };
+}
+
+function bgAllHome(pos, side) {
+  if (pos.bar[side] > 0) return false;
+  for (let i = 0; i < 24; i++) {
+    const p = pos.points[i];
+    if (p.side === side && p.count > 0 && (side === 'w' ? i > 5 : i < 18)) return false;
+  }
+  return true;
+}
+
+// Single checker moves for each distinct die value (no "must use both dice" filtering here).
+function bgSingleMoves(pos, side, dice) {
+  const moves = [];
+  const dir = side === 'w' ? -1 : 1;
+  const opp = side === 'w' ? 'b' : 'w';
+  const open = (idx) => pos.points[idx].side !== opp || pos.points[idx].count <= 1;
+  const uniq = [...new Set(dice)];
+
+  if (pos.bar[side] > 0) {
+    for (const d of uniq) {
+      const dest = side === 'w' ? 24 - d : d - 1;
+      if (open(dest)) moves.push({ from: 'bar', to: dest, die: d });
+    }
+    return moves;
+  }
+
+  const canOff = bgAllHome(pos, side);
+  for (let i = 0; i < 24; i++) {
+    const p = pos.points[i];
+    if (p.side !== side || p.count === 0) continue;
+    for (const d of uniq) {
+      const dest = i + dir * d;
+      if (dest >= 0 && dest < 24) {
+        if (open(dest)) moves.push({ from: i, to: dest, die: d });
+      } else if (canOff) {
+        // Exact roll bears off; a higher roll only from the farthest occupied point.
+        const dist = side === 'w' ? i + 1 : 24 - i;
+        let farther = false;
+        if (d > dist) {
+          for (let k = 0; k < 24; k++) {
+            const q = pos.points[k];
+            if (q.side === side && q.count > 0 && (side === 'w' ? k > i : k < i)) { farther = true; break; }
+          }
+        }
+        if (d === dist || (d > dist && !farther)) moves.push({ from: i, to: 'off', die: d });
+      }
+    }
+  }
+  return moves;
+}
+
+function bgApplyPos(pos, side, m) {
+  const next = bgClonePos(pos);
+  const opp = side === 'w' ? 'b' : 'w';
+  let hit = false;
+  if (m.from === 'bar') next.bar[side] -= 1;
+  else {
+    const src = next.points[m.from];
+    src.count -= 1;
+    if (src.count === 0) src.side = null;
+  }
+  if (m.to === 'off') next.off[side] += 1;
+  else {
+    const dst = next.points[m.to];
+    if (dst.side === opp && dst.count === 1) {
+      dst.count = 0;
+      next.bar[opp] += 1;
+      hit = true;
+    }
+    dst.side = side;
+    dst.count += 1;
+  }
+  return { pos: next, hit };
+}
+
+function bgRemoveDie(dice, d) {
+  const rest = [...dice];
+  rest.splice(rest.indexOf(d), 1);
+  return rest;
+}
+
+// All complete move sequences that use the maximum possible number of dice.
+// Implements: use both dice if possible; if only one can be used, the larger one must be played.
+function bgSequences(pos, side, dice) {
+  const all = [];
+  let maxLen = 0;
+  const walk = (p, rest, seq) => {
+    const singles = rest.length ? bgSingleMoves(p, side, rest) : [];
+    if (!singles.length) {
+      if (seq.length > maxLen) { maxLen = seq.length; all.length = 0; }
+      if (seq.length === maxLen) all.push({ seq, pos: p });
+      return;
+    }
+    for (const m of singles) {
+      const res = bgApplyPos(p, side, m);
+      walk(res.pos, bgRemoveDie(rest, m.die), [...seq, { ...m, hit: res.hit }]);
+    }
+  };
+  walk(pos, dice, []);
+  let seqs = all;
+  if (maxLen === 1 && dice.length === 2 && dice[0] !== dice[1]) {
+    const big = Math.max(...seqs.map((s) => s.seq[0].die));
+    seqs = seqs.filter((s) => s.seq[0].die === big);
+  }
+  return seqs;
+}
+
+function bgPips(pos, side) {
+  let pips = pos.bar[side] * 25;
+  for (let i = 0; i < 24; i++) {
+    const p = pos.points[i];
+    if (p.side === side) pips += p.count * (side === 'w' ? i + 1 : 24 - i);
+  }
+  return pips;
+}
+
+// Heuristic evaluation of a position from `side`'s point of view (higher is better).
+function bgEvaluate(pos, side) {
+  const opp = side === 'w' ? 'b' : 'w';
+  let score = (bgPips(pos, opp) - bgPips(pos, side)) * 1.2;
+  score += pos.off[side] * 6 + pos.bar[opp] * 14;
+  const oppPositions = [];
+  for (let i = 0; i < 24; i++) if (pos.points[i].side === opp && pos.points[i].count > 0) oppPositions.push(i);
+  if (pos.bar[opp] > 0) oppPositions.push(opp === 'w' ? 24 : -1);
+  const oppDir = opp === 'w' ? -1 : 1;
+  const oppBehindAll = oppPositions.length === 0;
+  for (let i = 0; i < 24; i++) {
+    const p = pos.points[i];
+    if (p.side !== side) continue;
+    const inHome = side === 'w' ? i <= 5 : i >= 18;
+    if (p.count >= 2) score += inHome ? 7 : 4;
+    else if (p.count === 1 && !oppBehindAll) {
+      // Blot: penalise if an opposing checker can reach it with a direct shot (1-12 pips)
+      const threatened = oppPositions.some((o) => {
+        const dist = (i - o) * oppDir;
+        return dist >= 1 && dist <= 12;
+      });
+      if (threatened) score -= 9 + (side === 'w' ? 24 - i : i + 1) * 0.3;
+    }
+  }
+  return score;
+}
 class BackgammonGame {
   constructor({ hudEl, stageEl, toolbarEl, ui }) {
     this.id = 'backgammon';
@@ -13689,6 +14701,9 @@ class BackgammonGame {
     }
     this.buildDOM();
     this.render();
+    if (this.state.mode === 'ai' && this.state.turn === 'b' && !this.state.over && !this.state.opening) {
+      setTimeout(() => this._aiTurn(), 450);
+    }
   }
 
   destroy() {
@@ -13702,10 +14717,11 @@ class BackgammonGame {
       bar: { w: 0, b: 0 },
       off: { w: 0, b: 0 },
       turn: 'w',
+      opening: true, // first roll: each side rolls one die, the higher one starts with both values
       dice: [],
       lastRoll: [],
       over: false,
-      msg: I18n.t('Zar At butonuna dokun!', 'Tap Roll Dice to start!'),
+      msg: I18n.t('Başlamak için Zar At — büyük atan başlar!', 'Roll to decide who starts — higher die begins!'),
     };
     this.selected = null;
     this.save();
@@ -13716,13 +14732,48 @@ class BackgammonGame {
     Storage.saveGameState(this.id, this.state);
   }
 
+  _roll() {
+    return 1 + Math.floor(Math.random() * 6);
+  }
+
   rollDice() {
     if (this.state.over || this.state.dice.length > 0) return;
-    const d1 = 1 + Math.floor(Math.random() * 6);
-    const d2 = 1 + Math.floor(Math.random() * 6);
+    if (this.state.mode === 'ai' && this.state.turn === 'b' && !this.state.opening) return;
+    this.ui.sound?.tap();
+
+    if (this.state.opening) {
+      const dw = this._roll();
+      const db = this._roll();
+      this.state.lastRoll = [dw, db];
+      if (dw === db) {
+        this.state.msg = I18n.t(`Beyaz ${dw} - Siyah ${db}: Eşit, tekrar at!`, `White ${dw} - Black ${db}: Tie, roll again!`);
+        this.save();
+        this.render();
+        return;
+      }
+      this.state.opening = false;
+      this.state.turn = dw > db ? 'w' : 'b';
+      this.state.dice = [dw, db];
+      const who = this.state.turn === 'w' ? I18n.t('Beyaz', 'White') : I18n.t('Siyah', 'Black');
+      this.state.msg = I18n.t(`Beyaz ${dw} - Siyah ${db}: ${who} başlıyor`, `White ${dw} - Black ${db}: ${who} starts`);
+      this._invalidate();
+      if (this.state.mode === 'ai' && this.state.turn === 'b') {
+        this.save();
+        this.render();
+        setTimeout(() => this._aiTurn(), 700);
+        return;
+      }
+      this._checkNoMoves();
+      this.save();
+      this.render();
+      return;
+    }
+
+    const d1 = this._roll();
+    const d2 = this._roll();
     this.state.dice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
     this.state.lastRoll = [d1, d2];
-    this.ui.sound?.tap();
+    this._invalidate();
     const who = this.state.turn === 'w' ? I18n.t('Beyaz', 'White') : I18n.t('Siyah', 'Black');
     this.state.msg = `${who}: ${d1} - ${d2}`;
     this._checkNoMoves();
@@ -13730,46 +14781,34 @@ class BackgammonGame {
     this.render();
   }
 
-  _allInHome(side) {
-    if (this.state.bar[side] > 0) return false;
-    for (let i = 0; i < 24; i++) {
-      const p = this.state.points[i];
-      if (p.side === side && p.count > 0) {
-        if (side === 'w' && i > 5) return false;
-        if (side === 'b' && i < 18) return false;
-      }
-    }
-    return true;
+  _pos() {
+    return { points: this.state.points, bar: this.state.bar, off: this.state.off };
   }
 
-  _legalMoves(side) {
-    const moves = [];
-    const dir = side === 'w' ? -1 : 1;
-    const opp = side === 'w' ? 'b' : 'w';
-    const uniqDice = [...new Set(this.state.dice)];
-    const canBearOff = this._allInHome(side);
+  _invalidate() {
+    this._seqCache = null;
+  }
 
-    if (this.state.bar[side] > 0) {
-      for (const d of uniqDice) {
-        const dest = side === 'w' ? 24 - d : d - 1;
-        const t = this.state.points[dest];
-        if (t.side !== opp || t.count <= 1) moves.push({ from: 'bar', to: dest, die: d });
-      }
-      return moves;
+  _sequences(side) {
+    const key = side + JSON.stringify([this.state.points, this.state.bar, this.state.dice]);
+    if (!this._seqCache || this._seqCache.key !== key) {
+      this._seqCache = { key, seqs: bgSequences(this._pos(), side, this.state.dice) };
     }
+    return this._seqCache.seqs;
+  }
 
-    for (let i = 0; i < 24; i++) {
-      const p = this.state.points[i];
-      if (p.side !== side || p.count === 0) continue;
-      for (const d of uniqDice) {
-        const dest = i + dir * d;
-        if (dest >= 0 && dest < 24) {
-          const t = this.state.points[dest];
-          if (t.side !== opp || t.count <= 1) moves.push({ from: i, to: dest, die: d });
-        } else if (canBearOff) {
-          moves.push({ from: i, to: 'off', die: d });
-        }
-      }
+  // Legal next single moves: only first steps of sequences that use the maximum number of dice
+  _legalMoves(side) {
+    if (!this.state.dice.length) return [];
+    const seen = new Set();
+    const moves = [];
+    for (const s of this._sequences(side)) {
+      const m = s.seq[0];
+      if (!m) continue;
+      const k = `${m.from}>${m.to}>${m.die}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      moves.push({ from: m.from, to: m.to, die: m.die });
     }
     return moves;
   }
@@ -13777,29 +14816,15 @@ class BackgammonGame {
   _applyMove(m) {
     const side = this.state.turn;
     const opp = side === 'w' ? 'b' : 'w';
-    if (m.from === 'bar') {
-      this.state.bar[side] -= 1;
-    } else {
-      const src = this.state.points[m.from];
-      src.count -= 1;
-      if (src.count === 0) src.side = null;
-    }
-
-    if (m.to === 'off') {
-      this.state.off[side] += 1;
-    } else {
-      const dst = this.state.points[m.to];
-      if (dst.side === opp && dst.count === 1) {
-        dst.count = 0;
-        this.state.bar[opp] += 1;
-        this.ui.showToast(I18n.t('Taş Kırıldı!', 'Checker Hit!'));
-      }
-      dst.side = side;
-      dst.count += 1;
-    }
+    const res = bgApplyPos(this._pos(), side, m);
+    this.state.points = res.pos.points;
+    this.state.bar = res.pos.bar;
+    this.state.off = res.pos.off;
+    if (res.hit) this.ui.showToast(I18n.t('Taş Kırıldı!', 'Checker Hit!'));
 
     const dIdx = this.state.dice.indexOf(m.die);
     if (dIdx >= 0) this.state.dice.splice(dIdx, 1);
+    this._invalidate();
     this.selected = null;
     this.ui.sound?.place();
 
@@ -13807,10 +14832,16 @@ class BackgammonGame {
       this.state.over = true;
       this.save();
       this.render();
+      const mars = this.state.off[opp] === 0;
+      const winner = side === 'w' ? I18n.t('Beyaz', 'White') : I18n.t('Siyah', 'Black');
       this.ui.showResultModal({
-        title: side === 'w' ? I18n.t('Beyaz Tavlayı Kazandı!', 'White Wins!') : I18n.t('Siyah Tavlayı Kazandı!', 'Black Wins!'),
-        subtitle: I18n.t('Tüm 15 pul başarıyla toplandı!', 'All 15 checkers borne off!'),
-        isWin: side === 'w',
+        title: mars
+          ? I18n.t(`${winner} Mars Etti! (2 Puan)`, `${winner} Wins a Gammon! (2 pts)`)
+          : side === 'w' ? I18n.t('Beyaz Tavlayı Kazandı!', 'White Wins!') : I18n.t('Siyah Tavlayı Kazandı!', 'Black Wins!'),
+        subtitle: mars
+          ? I18n.t('Rakip hiç pul toplayamadan oyun bitti.', 'The opponent bore off no checkers.')
+          : I18n.t('Tüm 15 pul başarıyla toplandı!', 'All 15 checkers borne off!'),
+        isWin: side === 'w' || this.state.mode === 'pvp',
         gameId: this.id,
         primaryLabel: I18n.t('Yeni Oyun', 'New Game'),
         onPrimary: () => this.reset(this.state.mode, true),
@@ -13847,26 +14878,35 @@ class BackgammonGame {
   }
 
   _aiTurn() {
-    if (this.destroyed || this.state.over || this.state.turn !== 'b') return;
+    if (this.destroyed || this.state.over || this.state.turn !== 'b' || this.state.opening) return;
     if (this.state.dice.length === 0) {
-      const d1 = 1 + Math.floor(Math.random() * 6);
-      const d2 = 1 + Math.floor(Math.random() * 6);
+      const d1 = this._roll();
+      const d2 = this._roll();
       this.state.dice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
       this.state.lastRoll = [d1, d2];
       this.state.msg = `AI: ${d1} - ${d2}`;
+      this._invalidate();
       this.render();
     }
+    // Pick the whole sequence whose final position evaluates best, then play it step by step.
+    const seqs = this._sequences('b');
+    let plan = [];
+    let best = -Infinity;
+    for (const s of seqs) {
+      const val = bgEvaluate(s.pos, 'b') + s.seq.filter((m) => m.hit).length * 4 + Math.random() * 0.5;
+      if (val > best) { best = val; plan = s.seq; }
+    }
+    plan = plan.map((m) => ({ from: m.from, to: m.to, die: m.die }));
     const step = () => {
       if (this.destroyed || this.state.over || this.state.turn !== 'b') return;
-      const moves = this._legalMoves('b');
-      if (!moves.length) {
+      const m = plan.shift();
+      if (!m) {
         this.state.dice = [];
         this._endTurn();
         return;
       }
-      moves.sort((a, b) => (b.to === 'off' ? 10 : 0) - (a.to === 'off' ? 10 : 0));
-      this._applyMove(moves[0]);
-      if (this.state.turn === 'b' && this.state.dice.length > 0) setTimeout(step, 340);
+      this._applyMove(m);
+      if (this.state.turn === 'b' && !this.state.over && (this.state.dice.length > 0 || plan.length)) setTimeout(step, 340);
     };
     setTimeout(step, 360);
   }
@@ -21139,8 +22179,8 @@ const GAMES = [
       <circle cx="14" cy="14" r="5" fill="currentColor"/>
       <path d="M9 12L4 8M9 14H3M9 16L4 20M19 12l5-4M19 14h6M19 16l5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
     </svg>`,
-    rules: ['Aynı türden K → A tam seri oluştuğunda otomatik toplanır. 8 seri tamamla.'],
-    rulesEn: ['Complete same-suit K → A sequences to clear them; clear all 8 runs to win.'],
+    rules: ['Bir kartı, değeri bir büyük olan herhangi bir kartın üzerine koyabilirsin (tür/renk fark etmez).', 'Grup halinde yalnızca AYNI TÜRDEN sıralı kartlar taşınabilir (ör. 9♥ 8♥ 7♥). Karışık türdeki diziler tek tek taşınır.', 'Boş sütuna her kart konabilir. Aynı türden K → A tam seri otomatik toplanır; 8 seri tamamla.', 'Desteden dağıtmak için hiçbir sütun boş olmamalı.'],
+    rulesEn: ['Any card can go on a card one rank higher, regardless of suit.', 'Only runs of the SAME suit (e.g. 9♥ 8♥ 7♥) move as a group; mixed-suit runs move card by card.', 'Any card may go into an empty column. Complete same-suit K → A runs are cleared; clear all 8 to win.', 'You cannot deal from the stock while a column is empty.'],
   },
   {
     id: 'freecell',
@@ -21173,8 +22213,8 @@ const GAMES = [
       <rect x="3" y="3" width="22" height="22" rx="6" fill="currentColor"/>
       <text x="14" y="18.2" text-anchor="middle" font-size="11.5" font-weight="900" fill="var(--bg)">21</text>
     </svg>`,
-    rules: ['21’i geçmeden kasayı yen. Kasa 17’de durur, doğal Blackjack 3:2 öder.'],
-    rulesEn: ['Get closer to 21 than the dealer without going over. Dealer stands on 17.'],
+    rules: ['21’i geçmeden kasadan yüksek ele ulaş. Kasa 17’de durur; Blackjack 3:2 öder.', 'Kasa Blackjack yaparsa el hemen biter. İlk iki kartla 2× Katla; aynı değerdeki iki kartı Böl (As bölününce her ele 1 kart).'],
+    rulesEn: ['Beat the dealer without going over 21. Dealer stands on 17; Blackjack pays 3:2.', 'A dealer Blackjack ends the hand at once. Double on your first two cards; Split equal-value pairs (split Aces get one card each).'],
   },
   {
     id: 'uno',
@@ -21190,8 +22230,8 @@ const GAMES = [
       <rect x="10" y="4" width="14" height="20" rx="3.5" fill="#3b82c4" transform="rotate(8 17 14)"/>
       <text x="17" y="17.5" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff">+4</text>
     </svg>`,
-    rules: ['Ortadaki kartın rengine veya sembolüne uyan kartı at; ilk bitiren kazanır.'],
-    rulesEn: ['Play a card matching the active color or symbol; first player with 0 cards wins.'],
+    rules: ['Ortadaki kartın rengine veya sembolüne uyan kartı at; ilk bitiren kazanır.', 'Uyan kartın yoksa 1 kart çek; çektiğin kart uyuyorsa hemen oynayabilir ya da PAS diyebilirsin.', '+4 yalnızca elinde aktif renkte kart yokken oynanabilir.'],
+    rulesEn: ['Play a card matching the active color or symbol; first player with 0 cards wins.', 'If you cannot play, draw 1; if it fits you may play it at once or PASS.', 'Wild +4 may only be played when you hold no card of the active color.'],
   },
   {
     id: 'okey',
@@ -21207,8 +22247,8 @@ const GAMES = [
       <text x="14" y="15.5" text-anchor="middle" font-size="10.5" font-weight="900" fill="var(--danger)">13</text>
       <circle cx="14" cy="20.5" r="2.2" fill="var(--danger)"/>
     </svg>`,
-    rules: ['Üstten 1-4 oyuncu seçebilirsin. 14 taşı per ve serilerle dizip 15. taşı seçerek Bitir!'],
-    rulesEn: ['Supports 1–4 human players + AI. Arrange 14 tiles into valid sets and runs to win!'],
+    rules: ['Üstten 1-4 oyuncu seçebilirsin. 14 taşı per (aynı sayı, farklı renk) ve serilerle (aynı renk ardışık; 12-13-1 geçerli, 13-1-2 geçersiz) dizip 15. taşı seçerek Bitir!', 'Okey taşı (göstergenin bir fazlası) joker olarak her taşın yerine geçer; sahte okey okey taşının değerini alır. 7 çift ile de bitirebilirsin.'],
+    rulesEn: ['Supports 1–4 human players + AI. Arrange 14 tiles into sets and runs (12-13-1 is valid, 13-1-2 is not) and pick a 15th tile to finish.', 'The okey tile (indicator + 1) is a joker; false jokers play as the okey tile. Seven pairs also wins.'],
   },
   {
     id: 'okey101',
@@ -21223,8 +22263,8 @@ const GAMES = [
       <rect x="3" y="4" width="22" height="20" rx="4" fill="currentColor"/>
       <text x="14" y="17.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="var(--bg)">101</text>
     </svg>`,
-    rules: ['Geçerli per/serilerinin toplamı 101+ olduğunda El Aç (101+) ile taşları masaya indir.'],
-    rulesEn: ['Once your valid runs/sets total 101+ points, open your hand onto the table.'],
+    rules: ['Elini açmak için per/serilerin toplamı en az 101 olmalı veya 5 çiftin olmalı. Okey taşı joker sayılır.', 'Açtıktan sonra yeni per indirebilir veya seçtiğin taşı yerdeki perlere İşle’yebilirsin. Yandan taş, ancak aynı elde kullanılacaksa alınır.', 'Son taşını yere atan biter (-101). Açmayanlar +202, açanlar elde kalan taş toplamı kadar ceza alır.'],
+    rulesEn: ['Open with melds worth 101+ points or with 5 pairs. The okey tile is a joker.', 'After opening, lay new melds or attach tiles to melds on the table. A side tile may only be taken if you use it that turn.', 'Discarding your last tile wins (-101). Unopened players get +202, opened players the sum of their remaining tiles.'],
   },
   {
     id: 'chess',
@@ -21239,8 +22279,8 @@ const GAMES = [
     icon: `<svg viewBox="0 0 28 28" width="30" height="30">
       <text x="14" y="21" text-anchor="middle" font-size="21" fill="currentColor">♞</text>
     </svg>`,
-    rules: ['Üstten vs AI veya 2 Kişilik seç. Karşı şahı mat ettiğinde kazanırsın.'],
-    rulesEn: ['Toggle vs AI or 2 Players in the top bar. Checkmate the opposing King to win.'],
+    rules: ['Üstten vs AI veya 2 Kişilik seç. Karşı şahı mat ettiğinde kazanırsın.', 'Rok (kısa/uzun), geçerken alma ve piyon terfisi (Vezir/Kale/Fil/At seçimi) desteklenir.', 'Pat, yetersiz materyal, 50 hamle kuralı ve 3 kez tekrar beraberliktir.'],
+    rulesEn: ['Toggle vs AI or 2 Players in the top bar. Checkmate the opposing King to win.', 'Castling, en passant and pawn promotion (choose Q/R/B/N) are supported.', 'Stalemate, insufficient material, the 50-move rule and threefold repetition are draws.'],
   },
   {
     id: 'checkers',
@@ -21256,8 +22296,8 @@ const GAMES = [
       <circle cx="16" cy="12" r="7" fill="currentColor"/>
       <text x="16" y="15" text-anchor="middle" font-size="9" fill="var(--bg)">♛</text>
     </svg>`,
-    rules: ['Taşlar çapraz ilerler; yeme zorunludur. Üstten vs AI / 2 Kişilik seçebilirsin.'],
-    rulesEn: ['Pieces move diagonally; jump captures are mandatory. Supports vs AI & 2 Players.'],
+    rules: ['Taşlar çapraz ileri gider; dama olan taş geri de gidebilir. Yeme zorunludur.', 'Yedikten sonra aynı taş tekrar yiyebiliyorsa yemeye devam etmek zorundadır. Son sıraya ulaşan taş dama olur.'],
+    rulesEn: ['Pieces move diagonally forward; kings move both ways. Captures are mandatory.', 'After a capture the same piece must keep jumping while it can. Reaching the last row crowns a king.'],
   },
   {
     id: 'tictactoe',
@@ -21290,8 +22330,8 @@ const GAMES = [
       <circle cx="14" cy="14" r="2" fill="var(--bg)"/>
       <circle cx="10" cy="18" r="2" fill="var(--bg)"/><circle cx="18" cy="18" r="2" fill="var(--bg)"/>
     </svg>`,
-    rules: ['Zar At’a bas, pulunu seçip yeşil vurgulanan haneye taşı. 15 pulu ilk toplayan kazanır.'],
-    rulesEn: ['Roll the dice, tap a checker, then tap a highlighted destination. Bear off all 15 checkers first!'],
+    rules: ['Başta iki taraf birer zar atar, büyük atan iki zarla başlar. Çift gelirse 4 hamle yapılır.', 'Mümkünse iki zarın ikisi de oynanmalı; yalnızca biri oynanabiliyorsa büyük zar oynanır. Kırık taş önce girmelidir.', 'Tüm pullar iç sahadayken toplanır: tam zarla, ya da daha geride pul yoksa büyük zarla. Rakip hiç toplayamadıysa mars olur.'],
+    rulesEn: ['Each side rolls one die to start; the higher roll moves first using both dice. Doubles give 4 moves.', 'You must use both dice when possible; if only one can be used, play the larger. Checkers on the bar must enter first.', 'Bear off once all checkers are home: with an exact roll, or a higher roll if no checker is farther back. Winning before the opponent bears off any is a gammon.'],
   },
   {
     id: 'soccerpool',

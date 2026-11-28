@@ -12,6 +12,157 @@ function bgInitialPoints() {
   return pts;
 }
 
+// ---- Pure rules helpers on a lightweight position { points, bar, off } ----
+function bgClonePos(pos) {
+  return {
+    points: pos.points.map((p) => ({ side: p.side, count: p.count })),
+    bar: { ...pos.bar },
+    off: { ...pos.off },
+  };
+}
+
+function bgAllHome(pos, side) {
+  if (pos.bar[side] > 0) return false;
+  for (let i = 0; i < 24; i++) {
+    const p = pos.points[i];
+    if (p.side === side && p.count > 0 && (side === 'w' ? i > 5 : i < 18)) return false;
+  }
+  return true;
+}
+
+// Single checker moves for each distinct die value (no "must use both dice" filtering here).
+function bgSingleMoves(pos, side, dice) {
+  const moves = [];
+  const dir = side === 'w' ? -1 : 1;
+  const opp = side === 'w' ? 'b' : 'w';
+  const open = (idx) => pos.points[idx].side !== opp || pos.points[idx].count <= 1;
+  const uniq = [...new Set(dice)];
+
+  if (pos.bar[side] > 0) {
+    for (const d of uniq) {
+      const dest = side === 'w' ? 24 - d : d - 1;
+      if (open(dest)) moves.push({ from: 'bar', to: dest, die: d });
+    }
+    return moves;
+  }
+
+  const canOff = bgAllHome(pos, side);
+  for (let i = 0; i < 24; i++) {
+    const p = pos.points[i];
+    if (p.side !== side || p.count === 0) continue;
+    for (const d of uniq) {
+      const dest = i + dir * d;
+      if (dest >= 0 && dest < 24) {
+        if (open(dest)) moves.push({ from: i, to: dest, die: d });
+      } else if (canOff) {
+        // Exact roll bears off; a higher roll only from the farthest occupied point.
+        const dist = side === 'w' ? i + 1 : 24 - i;
+        let farther = false;
+        if (d > dist) {
+          for (let k = 0; k < 24; k++) {
+            const q = pos.points[k];
+            if (q.side === side && q.count > 0 && (side === 'w' ? k > i : k < i)) { farther = true; break; }
+          }
+        }
+        if (d === dist || (d > dist && !farther)) moves.push({ from: i, to: 'off', die: d });
+      }
+    }
+  }
+  return moves;
+}
+
+function bgApplyPos(pos, side, m) {
+  const next = bgClonePos(pos);
+  const opp = side === 'w' ? 'b' : 'w';
+  let hit = false;
+  if (m.from === 'bar') next.bar[side] -= 1;
+  else {
+    const src = next.points[m.from];
+    src.count -= 1;
+    if (src.count === 0) src.side = null;
+  }
+  if (m.to === 'off') next.off[side] += 1;
+  else {
+    const dst = next.points[m.to];
+    if (dst.side === opp && dst.count === 1) {
+      dst.count = 0;
+      next.bar[opp] += 1;
+      hit = true;
+    }
+    dst.side = side;
+    dst.count += 1;
+  }
+  return { pos: next, hit };
+}
+
+function bgRemoveDie(dice, d) {
+  const rest = [...dice];
+  rest.splice(rest.indexOf(d), 1);
+  return rest;
+}
+
+// All complete move sequences that use the maximum possible number of dice.
+// Implements: use both dice if possible; if only one can be used, the larger one must be played.
+function bgSequences(pos, side, dice) {
+  const all = [];
+  let maxLen = 0;
+  const walk = (p, rest, seq) => {
+    const singles = rest.length ? bgSingleMoves(p, side, rest) : [];
+    if (!singles.length) {
+      if (seq.length > maxLen) { maxLen = seq.length; all.length = 0; }
+      if (seq.length === maxLen) all.push({ seq, pos: p });
+      return;
+    }
+    for (const m of singles) {
+      const res = bgApplyPos(p, side, m);
+      walk(res.pos, bgRemoveDie(rest, m.die), [...seq, { ...m, hit: res.hit }]);
+    }
+  };
+  walk(pos, dice, []);
+  let seqs = all;
+  if (maxLen === 1 && dice.length === 2 && dice[0] !== dice[1]) {
+    const big = Math.max(...seqs.map((s) => s.seq[0].die));
+    seqs = seqs.filter((s) => s.seq[0].die === big);
+  }
+  return seqs;
+}
+
+function bgPips(pos, side) {
+  let pips = pos.bar[side] * 25;
+  for (let i = 0; i < 24; i++) {
+    const p = pos.points[i];
+    if (p.side === side) pips += p.count * (side === 'w' ? i + 1 : 24 - i);
+  }
+  return pips;
+}
+
+// Heuristic evaluation of a position from `side`'s point of view (higher is better).
+function bgEvaluate(pos, side) {
+  const opp = side === 'w' ? 'b' : 'w';
+  let score = (bgPips(pos, opp) - bgPips(pos, side)) * 1.2;
+  score += pos.off[side] * 6 + pos.bar[opp] * 14;
+  const oppPositions = [];
+  for (let i = 0; i < 24; i++) if (pos.points[i].side === opp && pos.points[i].count > 0) oppPositions.push(i);
+  if (pos.bar[opp] > 0) oppPositions.push(opp === 'w' ? 24 : -1);
+  const oppDir = opp === 'w' ? -1 : 1;
+  const oppBehindAll = oppPositions.length === 0;
+  for (let i = 0; i < 24; i++) {
+    const p = pos.points[i];
+    if (p.side !== side) continue;
+    const inHome = side === 'w' ? i <= 5 : i >= 18;
+    if (p.count >= 2) score += inHome ? 7 : 4;
+    else if (p.count === 1 && !oppBehindAll) {
+      // Blot: penalise if an opposing checker can reach it with a direct shot (1-12 pips)
+      const threatened = oppPositions.some((o) => {
+        const dist = (i - o) * oppDir;
+        return dist >= 1 && dist <= 12;
+      });
+      if (threatened) score -= 9 + (side === 'w' ? 24 - i : i + 1) * 0.3;
+    }
+  }
+  return score;
+}
+
 export class BackgammonGame {
   constructor({ hudEl, stageEl, toolbarEl, ui }) {
     this.id = 'backgammon';
@@ -32,6 +183,9 @@ export class BackgammonGame {
     }
     this.buildDOM();
     this.render();
+    if (this.state.mode === 'ai' && this.state.turn === 'b' && !this.state.over && !this.state.opening) {
+      setTimeout(() => this._aiTurn(), 450);
+    }
   }
 
   destroy() {
@@ -45,10 +199,11 @@ export class BackgammonGame {
       bar: { w: 0, b: 0 },
       off: { w: 0, b: 0 },
       turn: 'w',
+      opening: true, // first roll: each side rolls one die, the higher one starts with both values
       dice: [],
       lastRoll: [],
       over: false,
-      msg: I18n.t('Zar At butonuna dokun!', 'Tap Roll Dice to start!'),
+      msg: I18n.t('Başlamak için Zar At — büyük atan başlar!', 'Roll to decide who starts — higher die begins!'),
     };
     this.selected = null;
     this.save();
@@ -59,13 +214,48 @@ export class BackgammonGame {
     Storage.saveGameState(this.id, this.state);
   }
 
+  _roll() {
+    return 1 + Math.floor(Math.random() * 6);
+  }
+
   rollDice() {
     if (this.state.over || this.state.dice.length > 0) return;
-    const d1 = 1 + Math.floor(Math.random() * 6);
-    const d2 = 1 + Math.floor(Math.random() * 6);
+    if (this.state.mode === 'ai' && this.state.turn === 'b' && !this.state.opening) return;
+    this.ui.sound?.tap();
+
+    if (this.state.opening) {
+      const dw = this._roll();
+      const db = this._roll();
+      this.state.lastRoll = [dw, db];
+      if (dw === db) {
+        this.state.msg = I18n.t(`Beyaz ${dw} - Siyah ${db}: Eşit, tekrar at!`, `White ${dw} - Black ${db}: Tie, roll again!`);
+        this.save();
+        this.render();
+        return;
+      }
+      this.state.opening = false;
+      this.state.turn = dw > db ? 'w' : 'b';
+      this.state.dice = [dw, db];
+      const who = this.state.turn === 'w' ? I18n.t('Beyaz', 'White') : I18n.t('Siyah', 'Black');
+      this.state.msg = I18n.t(`Beyaz ${dw} - Siyah ${db}: ${who} başlıyor`, `White ${dw} - Black ${db}: ${who} starts`);
+      this._invalidate();
+      if (this.state.mode === 'ai' && this.state.turn === 'b') {
+        this.save();
+        this.render();
+        setTimeout(() => this._aiTurn(), 700);
+        return;
+      }
+      this._checkNoMoves();
+      this.save();
+      this.render();
+      return;
+    }
+
+    const d1 = this._roll();
+    const d2 = this._roll();
     this.state.dice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
     this.state.lastRoll = [d1, d2];
-    this.ui.sound?.tap();
+    this._invalidate();
     const who = this.state.turn === 'w' ? I18n.t('Beyaz', 'White') : I18n.t('Siyah', 'Black');
     this.state.msg = `${who}: ${d1} - ${d2}`;
     this._checkNoMoves();
@@ -73,46 +263,34 @@ export class BackgammonGame {
     this.render();
   }
 
-  _allInHome(side) {
-    if (this.state.bar[side] > 0) return false;
-    for (let i = 0; i < 24; i++) {
-      const p = this.state.points[i];
-      if (p.side === side && p.count > 0) {
-        if (side === 'w' && i > 5) return false;
-        if (side === 'b' && i < 18) return false;
-      }
-    }
-    return true;
+  _pos() {
+    return { points: this.state.points, bar: this.state.bar, off: this.state.off };
   }
 
-  _legalMoves(side) {
-    const moves = [];
-    const dir = side === 'w' ? -1 : 1;
-    const opp = side === 'w' ? 'b' : 'w';
-    const uniqDice = [...new Set(this.state.dice)];
-    const canBearOff = this._allInHome(side);
+  _invalidate() {
+    this._seqCache = null;
+  }
 
-    if (this.state.bar[side] > 0) {
-      for (const d of uniqDice) {
-        const dest = side === 'w' ? 24 - d : d - 1;
-        const t = this.state.points[dest];
-        if (t.side !== opp || t.count <= 1) moves.push({ from: 'bar', to: dest, die: d });
-      }
-      return moves;
+  _sequences(side) {
+    const key = side + JSON.stringify([this.state.points, this.state.bar, this.state.dice]);
+    if (!this._seqCache || this._seqCache.key !== key) {
+      this._seqCache = { key, seqs: bgSequences(this._pos(), side, this.state.dice) };
     }
+    return this._seqCache.seqs;
+  }
 
-    for (let i = 0; i < 24; i++) {
-      const p = this.state.points[i];
-      if (p.side !== side || p.count === 0) continue;
-      for (const d of uniqDice) {
-        const dest = i + dir * d;
-        if (dest >= 0 && dest < 24) {
-          const t = this.state.points[dest];
-          if (t.side !== opp || t.count <= 1) moves.push({ from: i, to: dest, die: d });
-        } else if (canBearOff) {
-          moves.push({ from: i, to: 'off', die: d });
-        }
-      }
+  // Legal next single moves: only first steps of sequences that use the maximum number of dice
+  _legalMoves(side) {
+    if (!this.state.dice.length) return [];
+    const seen = new Set();
+    const moves = [];
+    for (const s of this._sequences(side)) {
+      const m = s.seq[0];
+      if (!m) continue;
+      const k = `${m.from}>${m.to}>${m.die}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      moves.push({ from: m.from, to: m.to, die: m.die });
     }
     return moves;
   }
@@ -120,29 +298,15 @@ export class BackgammonGame {
   _applyMove(m) {
     const side = this.state.turn;
     const opp = side === 'w' ? 'b' : 'w';
-    if (m.from === 'bar') {
-      this.state.bar[side] -= 1;
-    } else {
-      const src = this.state.points[m.from];
-      src.count -= 1;
-      if (src.count === 0) src.side = null;
-    }
-
-    if (m.to === 'off') {
-      this.state.off[side] += 1;
-    } else {
-      const dst = this.state.points[m.to];
-      if (dst.side === opp && dst.count === 1) {
-        dst.count = 0;
-        this.state.bar[opp] += 1;
-        this.ui.showToast(I18n.t('Taş Kırıldı!', 'Checker Hit!'));
-      }
-      dst.side = side;
-      dst.count += 1;
-    }
+    const res = bgApplyPos(this._pos(), side, m);
+    this.state.points = res.pos.points;
+    this.state.bar = res.pos.bar;
+    this.state.off = res.pos.off;
+    if (res.hit) this.ui.showToast(I18n.t('Taş Kırıldı!', 'Checker Hit!'));
 
     const dIdx = this.state.dice.indexOf(m.die);
     if (dIdx >= 0) this.state.dice.splice(dIdx, 1);
+    this._invalidate();
     this.selected = null;
     this.ui.sound?.place();
 
@@ -150,10 +314,16 @@ export class BackgammonGame {
       this.state.over = true;
       this.save();
       this.render();
+      const mars = this.state.off[opp] === 0;
+      const winner = side === 'w' ? I18n.t('Beyaz', 'White') : I18n.t('Siyah', 'Black');
       this.ui.showResultModal({
-        title: side === 'w' ? I18n.t('Beyaz Tavlayı Kazandı!', 'White Wins!') : I18n.t('Siyah Tavlayı Kazandı!', 'Black Wins!'),
-        subtitle: I18n.t('Tüm 15 pul başarıyla toplandı!', 'All 15 checkers borne off!'),
-        isWin: side === 'w',
+        title: mars
+          ? I18n.t(`${winner} Mars Etti! (2 Puan)`, `${winner} Wins a Gammon! (2 pts)`)
+          : side === 'w' ? I18n.t('Beyaz Tavlayı Kazandı!', 'White Wins!') : I18n.t('Siyah Tavlayı Kazandı!', 'Black Wins!'),
+        subtitle: mars
+          ? I18n.t('Rakip hiç pul toplayamadan oyun bitti.', 'The opponent bore off no checkers.')
+          : I18n.t('Tüm 15 pul başarıyla toplandı!', 'All 15 checkers borne off!'),
+        isWin: side === 'w' || this.state.mode === 'pvp',
         gameId: this.id,
         primaryLabel: I18n.t('Yeni Oyun', 'New Game'),
         onPrimary: () => this.reset(this.state.mode, true),
@@ -190,26 +360,35 @@ export class BackgammonGame {
   }
 
   _aiTurn() {
-    if (this.destroyed || this.state.over || this.state.turn !== 'b') return;
+    if (this.destroyed || this.state.over || this.state.turn !== 'b' || this.state.opening) return;
     if (this.state.dice.length === 0) {
-      const d1 = 1 + Math.floor(Math.random() * 6);
-      const d2 = 1 + Math.floor(Math.random() * 6);
+      const d1 = this._roll();
+      const d2 = this._roll();
       this.state.dice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
       this.state.lastRoll = [d1, d2];
       this.state.msg = `AI: ${d1} - ${d2}`;
+      this._invalidate();
       this.render();
     }
+    // Pick the whole sequence whose final position evaluates best, then play it step by step.
+    const seqs = this._sequences('b');
+    let plan = [];
+    let best = -Infinity;
+    for (const s of seqs) {
+      const val = bgEvaluate(s.pos, 'b') + s.seq.filter((m) => m.hit).length * 4 + Math.random() * 0.5;
+      if (val > best) { best = val; plan = s.seq; }
+    }
+    plan = plan.map((m) => ({ from: m.from, to: m.to, die: m.die }));
     const step = () => {
       if (this.destroyed || this.state.over || this.state.turn !== 'b') return;
-      const moves = this._legalMoves('b');
-      if (!moves.length) {
+      const m = plan.shift();
+      if (!m) {
         this.state.dice = [];
         this._endTurn();
         return;
       }
-      moves.sort((a, b) => (b.to === 'off' ? 10 : 0) - (a.to === 'off' ? 10 : 0));
-      this._applyMove(moves[0]);
-      if (this.state.turn === 'b' && this.state.dice.length > 0) setTimeout(step, 340);
+      this._applyMove(m);
+      if (this.state.turn === 'b' && !this.state.over && (this.state.dice.length > 0 || plan.length)) setTimeout(step, 340);
     };
     setTimeout(step, 360);
   }

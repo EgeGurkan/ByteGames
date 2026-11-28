@@ -1806,6 +1806,32 @@ html, body {
   min-height: 76px;
 }
 
+.bj-hands {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bj-hand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+}
+
+.bj-hand.active { border-color: var(--accent); background: var(--accent-soft); }
+.bj-hand.lose { opacity: 0.6; }
+
+.bj-hand-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
 .bj-card {
   width: 54px;
   height: 76px;

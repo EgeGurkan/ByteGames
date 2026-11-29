@@ -1,4 +1,4 @@
-name: Build Byte Games Android APK
+name: Build ByteGames.apk
 
 on:
   push:

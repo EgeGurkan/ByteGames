@@ -14298,14 +14298,14 @@ class UnoGame {
     this.ui.sound?.place();
 
     if (p.hand.length === 1) {
-      this.ui.showToast(`${p.name}: UNO!`, 1200);
+      this.ui.showToast(`${p.name}: ${I18n.t('Son kart!', 'Last card!')}`, 1200);
     }
     if (p.hand.length === 0) {
       this.state.won = true;
       this.save();
       this.render();
       this.ui.showResultModal({
-        title: pIdx === 0 ? 'UNO! Kazandın!' : `${p.name} Kazandı!`,
+        title: pIdx === 0 ? 'Kazandın!' : `${p.name} Kazandı!`,
         subtitle: pIdx === 0 ? 'Tüm kartlarını ilk bitiren sensin!' : 'Bir sonraki elde şansını dene.',
         isWin: pIdx === 0,
         gameId: this.id,
@@ -20602,7 +20602,7 @@ class ByteFastFoodGame {
 }
 
 // ===== js/games/candymatch.js =====
-// Candy Crush Style Match-3 ("Şeker Patlat / Sweet Crush"):
+// Match-3 puzzle ("Şeker Patlat / Sweet Match"):
 // 8x8 Candy Board, Striped Row/Col Blasters (Match-4), Wrapped 3x3 Bombs (L/T), Rainbow Color Bombs (Match-5), Cascades & Hints!
 
 const N = 8;
@@ -22413,8 +22413,8 @@ const GAMES = [
   {
     id: 'uno',
     category: 'card',
-    title: 'Color Uno',
-    titleEn: 'Color Uno',
+    title: 'Renk Kartları',
+    titleEn: 'Color Cards',
     desc: 'Renk veya sayı eşleştir, +2/+4 ve yön kartlarıyla ilk sen bitir.',
     descEn: 'Match colors or numbers and use action & wild cards to empty your hand first.',
     hasDifficulty: false,
@@ -22546,8 +22546,8 @@ const GAMES = [
   {
     id: 'flappy',
     category: 'arcade',
-    title: 'Flappy Byte',
-    titleEn: 'Flappy Byte',
+    title: 'Kanat Byte',
+    titleEn: 'Wing Byte',
     desc: 'Ekrana dokunarak kanat çırp, sütunların arasından süzül.',
     descEn: 'Tap to flap and glide cleanly between incoming pipe gaps.',
     hasDifficulty: false,
@@ -22615,8 +22615,8 @@ const GAMES = [
   {
     id: 'tetris',
     category: 'arcade',
-    title: 'Tetris',
-    titleEn: 'Tetris',
+    title: 'Düşen Bloklar',
+    titleEn: 'Block Drop',
     desc: 'Düşen blokları döndürüp yerleştir, tam satırları temizle.',
     descEn: 'Rotate and stack falling tetrominoes to clear horizontal lines.',
     hasDifficulty: false,
@@ -22633,8 +22633,8 @@ const GAMES = [
   {
     id: 'pacman',
     category: 'arcade',
-    title: 'Byte-Man',
-    titleEn: 'Byte-Man',
+    title: 'Labirent Yemi',
+    titleEn: 'Maze Muncher',
     desc: 'Labirentteki tüm noktaları topla, güç küresiyle hayaletleri avla.',
     descEn: 'Chomp every pellet in the maze and grab power orbs to turn the tables on ghosts.',
     hasDifficulty: false,
@@ -22840,7 +22840,7 @@ const GAMES = [
     id: 'candymatch',
     category: 'puzzle',
     title: 'Şeker Patlat',
-    titleEn: 'Sweet Crush',
+    titleEn: 'Sweet Match',
     desc: 'Renkli şekerleri eşleştir; çizgili roket, paket bomba ve gökkuşağı şekeri üret!',
     descEn: 'Match 3+ candies and trigger Striped Blasters, 3×3 Bombs, and Rainbow Color Bombs!',
     hasDifficulty: false,

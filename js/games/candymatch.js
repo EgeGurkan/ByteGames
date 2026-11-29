@@ -1,7 +1,7 @@
 import { Storage } from '../storage.js';
 import { I18n } from '../i18n.js';
 
-// Candy Crush Style Match-3 ("Şeker Patlat / Sweet Crush"):
+// Match-3 puzzle ("Şeker Patlat / Sweet Match"):
 // 8x8 Candy Board, Striped Row/Col Blasters (Match-4), Wrapped 3x3 Bombs (L/T), Rainbow Color Bombs (Match-5), Cascades & Hints!
 
 const N = 8;

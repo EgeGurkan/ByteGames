@@ -11,7 +11,7 @@
 ### Puzzle, Logic \& Word Games (17)
 
 1. **Word Rush 60s (*Kelime Avı*)** — Fast-paced 60-second 4×4 Boggle-style word hunt powered by a compact offline Turkish (TDK-based) \& English lexicon, instant Trie board solver, 90° board rotation, and a crisp mechanical clock tick countdown during the final 10 seconds.
-2. **Sweet Crush (*Şeker Patlat*)** — 8×8 Match-3 candy puzzle with Striped Row/Column Blasters, 3×3 Wrapped Bombs, Rainbow Color Bombs, cascades, and hints.
+2. **Sweet Match (*Şeker Patlat*)** — 8×8 Match-3 candy puzzle with Striped Row/Column Blasters, 3×3 Wrapped Bombs, Rainbow Color Bombs, cascades, and hints.
 3. **Block Grid (*Blok Yerleştir*)** — 10×10 polyomino block placement with simultaneous row/column combo clears and 5 starting Undo charges (+1 every 10 moves).
 4. **Number Slide (*Numara Kaydır*)** — Theme-adaptive 4×4 power-of-two sliding tile puzzle with heuristic hints and 5 starting Undo charges (+1 every 10 moves).
 5. **Minesweeper (*Mayın Tarlası*)** — 5 difficulty levels (`Beginner`–`Extreme`), safe first tap, Dig/Flag switcher, mobile long-press flagging, and chording.
@@ -34,7 +34,7 @@
 19. **Spider Solitaire** — 5 difficulty levels (1/2/4 suits), 10-column tableau, K→A same-suit run clearing, stock deals, hints, and undo.
 20. **FreeCell** — All-face-up 52-card strategy with 4 Free Cells, 4 Foundations, supermove capacity calculation, smart auto-move, and undo.
 21. **Blackjack 21** — Persistent chip bankroll, customizable bets, Hit, Stand, Double Down, 3:2 natural Blackjack payout, and Dealer stands on 17.
-22. **Color Uno** — 4-color card shedding with Skip, Reverse, +2, Wild, and +4 cards against 3 AI opponents.
+22. **Color Cards (*Renk Kartları*)** — 4-color card shedding with Skip, Reverse, +2, Wild, and +4 cards against 3 AI opponents.
 23. **Turkish Okey (1–4 Players)** — Authentic 106-tile Okey supporting **1 to 4 human players (turn-based Pass \& Play with rack privacy handoff) + AI fill**.
 24. **101 Okey (1–4 Players)** — Authentic 21-tile 101 Okey supporting **1 to 4 human players + AI fill**, 101+ point hand opening, shared table melds, and penalty scoring.
 25. **Chess (*Satranç*** **— vs AI / 2-Player)** — Full 8×8 Chess with 5 AI difficulty levels (Minimax + Alpha-Beta) AND local 2-player mode.
@@ -53,12 +53,12 @@
 35. **Bricks Breaker (*Tuğla Kırıcı*)** — Aim a dotted laser trajectory and fire growing volleys of balls (`×1, ×2, ×3...`) to smash descending numbered bricks!
 36. **Paddle Breaker (*Raket Tuğla Kırıcı*)** — Single-ball Breakout/Arkanoid featuring **10 timed Buffs \& Debuffs** (Wide, Fireball, Twin Lasers, Magnet, Slow-Mo, Floor Shield, Mini Paddle, Hyper Ball, Reverse Controls, and Ghost Ball)!
 37. **Turbo Racer (*Otoyol Yarışı*)** — 4-lane highway street racing with smart non-overlapping lane AI, guaranteed escape corridors, coins, speedometer, and invincible ⚡ Nitro boosts!
-38. **Flappy Byte** — One-tap endless flyer with crisp physics and progressive gap scaling.
+38. **Wing Byte (*Kanat Byte*)** — One-tap endless flyer with crisp physics and progressive gap scaling.
 39. **Sky Bounce** — Vertical platform jumper with normal, moving, and green boost platforms.
 40. **Helix Drop** — Tower bouncing ball drop: pass 2+ gaps in a row to ignite **Smash Mode** and shatter platforms!
 41. **Neon Drift** — Dual-orbit neon runner with instant lane switching and energy orbs.
-42. **Tetris** — Classic 10×20 falling tetrominoes with 7-bag randomizer, ghost piece preview, wall kicks, and hard drop.
-43. **Byte-Man** — Classic maze chomper with pellets, 4 power pellets, frightened ghosts, and 3 lives.
+42. **Block Drop (*Düşen Bloklar*)** — Classic 10×20 falling-block puzzle with 7-bag randomizer, ghost piece preview, wall kicks, and hard drop.
+43. **Maze Muncher (*Labirent Yemi*)** — Classic maze chomper with pellets, 4 power pellets, frightened ghosts, and 3 lives.
 44. **Ink Pinball** — Artistic pinball with high-powered flippers, vibrant ink splatters, and **5 rotating table maps**!
 45. **Snakes** — Classic smooth grid Snake featuring an in-game **Solid Wall vs Wrap-Around (`Wall: Solid ⇄ Wrap`)** toggle!
 46. **Fruit Slicer** — Swipe-to-slice flying fruits with juice splatter particles while dodging bombs.

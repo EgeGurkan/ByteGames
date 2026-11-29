@@ -1,4 +1,5 @@
 import { Storage } from '../storage.js';
+import { I18n } from '../i18n.js';
 
 const UNO_COLORS = [
   { id: 'red', hex: '#e05a5a', name: 'Kırmızı' },
@@ -166,14 +167,14 @@ export class UnoGame {
     this.ui.sound?.place();
 
     if (p.hand.length === 1) {
-      this.ui.showToast(`${p.name}: UNO!`, 1200);
+      this.ui.showToast(`${p.name}: ${I18n.t('Son kart!', 'Last card!')}`, 1200);
     }
     if (p.hand.length === 0) {
       this.state.won = true;
       this.save();
       this.render();
       this.ui.showResultModal({
-        title: pIdx === 0 ? 'UNO! Kazandın!' : `${p.name} Kazandı!`,
+        title: pIdx === 0 ? 'Kazandın!' : `${p.name} Kazandı!`,
         subtitle: pIdx === 0 ? 'Tüm kartlarını ilk bitiren sensin!' : 'Bir sonraki elde şansını dene.',
         isWin: pIdx === 0,
         gameId: this.id,

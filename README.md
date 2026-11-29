@@ -25,7 +25,7 @@
 13. **Water Sort** — Liquid color sorting puzzle across test tubes with infinite progressive levels and undo.
 14. **Sand Fall** — Cellular-automata falling colored sand puzzle where a continuous same-color bridge from left wall to right wall clears!
 15. **Sound Memory** — Audio-visual musical sequence memory game powered by Web Audio harmonic tones.
-16. **Hangman (*Adam Asmaca*)** — Live host/operator gallows board where one player enters a secret word and operates letter guesses for spectators.
+16. **Hangman (*Adam Asmaca*)** — Solo **AI mode** (the app secretly picks a word from a built-in EN/TR category word bank and you guess it, with streak tracking) or **Friends mode** (one player types a hidden word and operates the board while others guess aloud).
 17. **Traffic Jam (*Trafik Çıkışı*)** — 6×6 sliding parking-lot puzzle with a built-in BFS shortest-path Hint solver; slide blocking vehicles aside so the red car reaches the EXIT!
 
 ### Card, Board \& Quick Party Games (14 — AI \& Local Pass-and-Play)

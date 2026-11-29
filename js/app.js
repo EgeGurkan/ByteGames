@@ -322,16 +322,16 @@ const GAMES = [
     category: 'puzzle',
     title: 'Adam Asmaca',
     titleEn: 'Hangman',
-    desc: 'Kelime aklında olsun: arkadaşlarına gösterip harfleri sen yönet!',
-    descEn: 'Keep a word in mind and operate the gallows board live for your friends!',
+    desc: 'AI gizli bir kelime seçsin, sen bul; ya da arkadaşlarınla oyna!',
+    descEn: 'Let the AI pick a secret word and guess it, or play with friends!',
     hasDifficulty: false,
     controller: HangmanHostGame,
     icon: `<svg viewBox="0 0 28 28" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <line x1="5" y1="24" x2="17" y2="24"/><line x1="9" y1="24" x2="9" y2="4"/><line x1="9" y1="4" x2="19" y2="4"/><line x1="19" y1="4" x2="19" y2="8"/>
       <circle cx="19" cy="11" r="2.8" stroke="var(--danger)"/><line x1="19" y1="14" x2="19" y2="20" stroke="var(--danger)"/>
     </svg>`,
-    rules: ['Gizli kelimeyi yazıp tahtayı başlat; söylenen harflere dokunarak ekranı yönet.'],
-    rulesEn: ['Enter your secret word, then tap letters as players guess them aloud.'],
+    rules: ['AI modunda uygulama kategoriden gizli bir kelime seçer; harflere dokunarak (veya klavyeyle) tahmin et, 6 hatada adam asılır.', 'Arkadaşla modunda gizli kelimeyi yazıp tahtayı başlat; söylenen harflere dokunarak ekranı yönet.'],
+    rulesEn: ['In AI mode the app picks a secret word from a category; tap letters (or type) to guess, 6 misses and you are hanged.', 'In Friends mode enter your secret word, then tap letters as players guess them aloud.'],
   },
   {
     id: 'trafficjam',

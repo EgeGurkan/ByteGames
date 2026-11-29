@@ -331,23 +331,6 @@ export class WordHunt60Game {
     }, 1000);
   }
 
-  rotateBoard() {
-    if (this.over) return;
-    const next = Array.from({ length: 4 }, () => Array(4).fill(''));
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        next[c][3 - r] = this.grid[r][c];
-      }
-    }
-    this.grid = next;
-    const lex = this.lang === 'en' ? buildLexiconEN() : buildLexiconTR();
-    this.solutions = solveBoggle4x4(this.grid, lex.trie);
-    this.hintCell = null;
-    this.path = [];
-    this.ui.sound?.tap();
-    this.renderBoard();
-  }
-
   showHint() {
     if (this.over) return;
     for (const [w, p] of this.solutions.entries()) {
@@ -369,14 +352,26 @@ export class WordHunt60Game {
     Storage.setHighScore(this.id, this.score);
     this.ui.sound?.timeUp?.();
 
-    const missed = [...this.solutions.keys()]
-      .filter((w) => !this.foundSet.has(w))
-      .sort((a, b) => b.length - a.length)
-      .slice(0, 6);
-
-    const missedLine = missed.length
-      ? `<br><span style="font-size:0.78rem;opacity:0.82">${I18n.t('Kaçanlar', 'Missed')}: ${missed.join(', ')}</span>`
-      : '';
+    // Every word that could be formed, grouped by length; found ones highlighted.
+    const byLen = new Map();
+    for (const w of this.solutions.keys()) {
+      if (!byLen.has(w.length)) byLen.set(w.length, []);
+      byLen.get(w.length).push(w);
+    }
+    const lens = [...byLen.keys()].sort((x, y) => y - x);
+    const wordsHtml = lens
+      .map((len) => {
+        const list = byLen.get(len).sort((x, y) => x.localeCompare(y, this.lang));
+        const foundCnt = list.filter((w) => this.foundSet.has(w)).length;
+        const chips = list
+          .map((w) => this.foundSet.has(w)
+            ? `<span style="display:inline-block;margin:1px 3px 1px 0;padding:1px 6px;border-radius:6px;background:var(--success);color:#fff;font-weight:800">${w}</span>`
+            : `<span style="display:inline-block;margin:1px 3px 1px 0;padding:1px 6px;border-radius:6px;background:var(--surface-2);opacity:0.85">${w}</span>`)
+          .join('');
+        return `<div style="margin-top:6px"><b>${len} ${I18n.t('harf', 'letters')}</b> (${foundCnt}/${list.length})<br>${chips}</div>`;
+      })
+      .join('');
+    const missedLine = `<div style="margin-top:8px;max-height:38vh;overflow-y:auto;text-align:left;font-size:0.78rem;line-height:1.5">${wordsHtml}</div>`;
 
     this.ui.showResultModal({
       title: I18n.t('Süre Doldu!', 'Time’s Up!'),
@@ -565,11 +560,9 @@ export class WordHunt60Game {
 
     this.toolbarEl.innerHTML = `
       <button class="tool-btn" id="wh-restart" type="button" title="${I18n.t('Yeni Tur', 'New Round')}">${this.ui.toolbarIcons.restart}</button>
-      <button class="hud-tag" id="wh-rot" type="button">↻ ${I18n.t('Çevir', 'Rotate')}</button>
       <button class="tool-btn" id="wh-hint" type="button" title="${I18n.t('İpucu', 'Hint')}">${this.ui.toolbarIcons.hint}</button>
     `;
     this.toolbarEl.querySelector('#wh-restart').addEventListener('click', () => this.newRound());
-    this.toolbarEl.querySelector('#wh-rot').addEventListener('click', () => this.rotateBoard());
     this.toolbarEl.querySelector('#wh-hint').addEventListener('click', () => this.showHint());
   }
 }

@@ -1,4 +1,5 @@
 import { Storage, DIFFICULTY_LABELS } from '../storage.js';
+import { enableDrag, lastOf } from '../drag.js';
 
 const SUITS = [
   { id: 'spades', sym: '♠', color: 'black' },
@@ -446,6 +447,15 @@ export class SolitaireGame {
     });
     this.toolbarEl.querySelector('#sol-hint').addEventListener('click', () => this.showHint());
     this.toolbarEl.querySelector('#sol-undo').addEventListener('click', () => this.undo());
+    enableDrag(this.stageEl, {
+      source: '.sol-card-row, .sol-waste-top',
+      stack: '.sol-card-row',
+      hasSel: () => !!this.selected,
+      cancel: () => { this.selected = null; this.render(); },
+      drop: (el) =>
+        lastOf(el.closest('.sol-col'), '.sol-stack-card', '.sol-card-row', '.sol-col-empty') ||
+        el.closest('.sol-slot:not(.stock-pile):not(.stock-empty)'),
+    });
   }
 
   render() {

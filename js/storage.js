@@ -2,13 +2,23 @@
 const PREFIX = 'mgh_v1_';
 
 export const DIFFICULTIES = ['beginner', 'easy', 'medium', 'hard', 'extreme'];
-export const DIFFICULTY_LABELS = {
-  beginner: 'Beginner',
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
-  extreme: 'Extreme',
+const DIFFICULTY_NAMES = {
+  beginner: ['Başlangıç', 'Beginner'],
+  easy: ['Kolay', 'Easy'],
+  medium: ['Orta', 'Medium'],
+  hard: ['Zor', 'Hard'],
+  extreme: ['Çok Zor', 'Extreme'],
 };
+// Language-aware: reads the current language each time a label is accessed.
+export const DIFFICULTY_LABELS = Object.defineProperties(
+  {},
+  Object.fromEntries(
+    Object.entries(DIFFICULTY_NAMES).map(([k, [tr, en]]) => [
+      k,
+      { enumerable: true, get: () => (Storage.getLang() === 'en' ? en : tr) },
+    ])
+  )
+);
 
 export const Storage = {
   get(key, fallback = null) {

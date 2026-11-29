@@ -239,3 +239,44 @@ export function okFaceValue(tile, okeyDef) {
   const e = okTileValue(tile, okeyDef);
   return e.wild ? okeyDef.num : e.num;
 }
+
+// ---- Rack slot layout (visual only) -------------------------------------
+// The rack stays a dense tile list for the rules; `p.slots` maps tile ids to
+// grid positions so players can group tiles side by side and leave gaps.
+export function okSyncSlots(p, size) {
+  const ids = new Set(p.rack.map((t) => t.id));
+  const slots = Array.isArray(p.slots) ? p.slots.map((id) => (id != null && ids.has(id) ? id : null)) : [];
+  while (slots.length < size) slots.push(null);
+  const placed = new Set(slots.filter((x) => x != null));
+  for (const t of p.rack) {
+    if (placed.has(t.id)) continue;
+    let i = -1;
+    for (let k = slots.length - 1; k >= 0; k--) {
+      if (slots[k] != null) { i = k + 1; break; }
+    }
+    if (i < 0 || i >= slots.length || slots[i] != null) i = slots.indexOf(null);
+    if (i < 0) { slots.push(null); i = slots.length - 1; }
+    slots[i] = t.id;
+  }
+  p.slots = slots;
+  return slots;
+}
+
+export function okPackSlots(p) {
+  p.slots = p.rack.map((t) => t.id);
+}
+
+// Handle a tap on rack slot `si`. `sel` is the selected rack index (or null).
+// Returns the new selected rack index.
+export function okTapSlot(p, si, sel, size) {
+  const slots = okSyncSlots(p, size);
+  const id = slots[si];
+  const rackIdx = id != null ? p.rack.findIndex((t) => t.id === id) : -1;
+  if (sel === null) return rackIdx >= 0 ? rackIdx : null;
+  if (rackIdx === sel) return null;
+  const selSlot = slots.indexOf(p.rack[sel]?.id);
+  if (selSlot < 0) return null;
+  slots[selSlot] = id != null ? id : null;
+  slots[si] = p.rack[sel].id;
+  return null;
+}

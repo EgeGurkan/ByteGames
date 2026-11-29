@@ -1,4 +1,5 @@
 import { Storage, DIFFICULTY_LABELS } from '../storage.js';
+import { enableDrag, lastOf } from '../drag.js';
 
 const SP_RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const SP_SUIT_SETS = {
@@ -256,6 +257,13 @@ export class SpiderGame {
     this.toolbarEl.querySelector('#sp-hint').addEventListener('click', () => this.showHint());
     this.toolbarEl.querySelector('#sp-deal').addEventListener('click', () => this.dealRow());
     this.toolbarEl.querySelector('#sp-undo').addEventListener('click', () => this.undo());
+    enableDrag(this.stageEl, {
+      source: '.sp-row',
+      stack: '.sp-row',
+      hasSel: () => !!this.selected,
+      cancel: () => { this.selected = null; this.render(); },
+      drop: (el) => lastOf(el.closest('.sp-col'), '.sp-stack', '.sp-row', '.sp-empty'),
+    });
   }
 
   render() {

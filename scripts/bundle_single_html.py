@@ -16,6 +16,7 @@ OLD_STANDALONE = os.path.join(ROOT, "byte-games-standalone.html")
 JS_ORDER = [
     "js/storage.js",
     "js/i18n.js",
+    "js/drag.js",
     "js/audio.js",
     "js/themes.js",
     "js/games/game1010.js",

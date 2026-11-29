@@ -1,4 +1,5 @@
 import { Storage } from '../storage.js';
+import { enableDrag, lastOf } from '../drag.js';
 
 const FC_SUITS = [
   { id: 'spades', sym: '♠', color: 'black' },
@@ -196,6 +197,13 @@ export class FreeCellGame {
     `;
     this.toolbarEl.querySelector('#fc-restart').addEventListener('click', () => this.newGame(true));
     this.toolbarEl.querySelector('#fc-undo').addEventListener('click', () => this.undo());
+    enableDrag(this.stageEl, {
+      source: '.fc-row, .fc-slot:not(.fc-found)',
+      stack: '.fc-row',
+      hasSel: () => !!this.selected,
+      cancel: () => { this.selected = null; this.render(); },
+      drop: (el) => lastOf(el.closest('.fc-col'), '.fc-stack', '.fc-row', '.fc-empty') || el.closest('.fc-slot'),
+    });
   }
 
   render() {

@@ -2062,8 +2062,8 @@ html, body {
 
 .ok-rack {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 2px;
   background: color-mix(in srgb, var(--surface-2) 85%, #8c5a2b 15%);
   padding: 8px 6px;
   border-radius: 14px;
@@ -2071,9 +2071,23 @@ html, body {
 }
 
 .o101-rack {
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  gap: 3px;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 2px;
 }
+
+.ok-rack .ok-tile { width: 100%; height: 46px; font-size: 0.9rem; }
+.o101-rack .ok-tile { height: 40px; font-size: 0.78rem; }
+.ok-rack .ok-dot { width: 5px; height: 5px; }
+.ok-slot-empty.compact { height: 40px; }
+.ok-rack .ok-slot-empty { height: 46px; }
+.o101-rack .ok-slot-empty { height: 40px; }
+
+.sp-row, .fc-row, .fc-slot, .sol-card-row, .sol-waste-top, .ok-rack-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
+.drag-src { opacity: 0.3; }
+.drag-ghost { position: fixed; z-index: 9999; pointer-events: none; opacity: 0.92; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.35)); display: flex; flex-direction: column; }
+.drag-ghost > * { background: var(--surface); border-radius: 6px; border: 1.5px solid var(--accent); }
+.ok-slot-empty { width: 100%; height: 50px; border-radius: 8px; border: 1px dashed color-mix(in srgb, var(--border) 55%, transparent); }
+.ok-slot-empty.compact { height: 42px; }
 
 .ok-rack-btn {
   border: none;

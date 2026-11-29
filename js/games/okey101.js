@@ -1,5 +1,6 @@
 import { Storage } from '../storage.js';
-import { okSolve, okPairs, okCheckMeld, okTileValue, okFaceValue, okSortMeld } from './okey-rules.js';
+import { enableDrag, lastOf } from '../drag.js';
+import { okSolve, okPairs, okCheckMeld, okTileValue, okFaceValue, okSortMeld, okSyncSlots, okPackSlots, okTapSlot } from './okey-rules.js';
 
 const OK101_COLORS = [
   { id: 'red', hex: '#e05a5a' },
@@ -9,6 +10,7 @@ const OK101_COLORS = [
 ];
 const OK101_OPEN_POINTS = 101;
 const OK101_OPEN_PAIRS = 5;
+const OK101_SLOTS = 30;
 
 function ok101Deck() {
   const deck = [];
@@ -133,6 +135,7 @@ export class Okey101Game {
   sortRack(renderNow = true) {
     const order = { red: 0, black: 1, blue: 2, gold: 3, fake: 4 };
     this.activePlayer.rack.sort((a, b) => (order[a.color] - order[b.color]) || (a.num - b.num));
+    okPackSlots(this.activePlayer);
     this.selectedIdx = null;
     if (renderNow) {
       this.ui.sound?.tap();
@@ -472,6 +475,15 @@ export class Okey101Game {
       <button class="tool-btn" id="o101-restart" type="button" title="Yeni El">${this.ui.toolbarIcons.restart}</button>
     `;
     this.toolbarEl.querySelector('#o101-restart').addEventListener('click', () => this.promptPlayerCount());
+    enableDrag(this.stageEl, {
+      source: '.ok-rack-btn:not(.empty)',
+      hasSel: () => this.selectedIdx !== null,
+      cancel: () => { this.selectedIdx = null; this.render(); },
+      drop: (el) =>
+        el.closest('.ok-rack-btn') ||
+        el.closest('#o101-drop') ||
+        (el.closest('.o101-table') && this.stageEl.querySelector('#o101-attach')),
+    });
   }
 
   render() {
@@ -522,23 +534,23 @@ export class Okey101Game {
     }
 
     rackEl.innerHTML = '';
-    p.rack.forEach((tile, idx) => {
+    okSyncSlots(p, OK101_SLOTS).forEach((id, si) => {
+      const idx = id != null ? p.rack.findIndex((t) => t.id === id) : -1;
       const btn = document.createElement('button');
       btn.type = 'button';
-      const wild = okTileValue(tile, def).wild;
-      btn.className = 'ok-rack-btn' + (this.selectedIdx === idx ? ' selected' : '');
-      btn.innerHTML = `<div class="ok-tile compact${wild ? ' is-okey' : ''}" style="color:${tile.hex}"><span>${tile.fake ? '★' : tile.num}</span></div>`;
+      if (idx < 0) {
+        btn.className = 'ok-rack-btn empty';
+        btn.innerHTML = '<div class="ok-slot-empty compact"></div>';
+      } else {
+        const tile = p.rack[idx];
+        const wild = okTileValue(tile, def).wild;
+        btn.className = 'ok-rack-btn' + (this.selectedIdx === idx ? ' selected' : '');
+        btn.innerHTML = `<div class="ok-tile compact${wild ? ' is-okey' : ''}" style="color:${tile.hex}"><span>${tile.fake ? '★' : tile.num}</span></div>`;
+      }
       btn.addEventListener('click', () => {
-        if (this.selectedIdx === null) this.selectedIdx = idx;
-        else if (this.selectedIdx === idx) this.selectedIdx = null;
-        else {
-          const tmp = p.rack[this.selectedIdx];
-          p.rack[this.selectedIdx] = p.rack[idx];
-          p.rack[idx] = tmp;
-          this.selectedIdx = null;
-          this.save();
-        }
+        this.selectedIdx = okTapSlot(p, si, this.selectedIdx, OK101_SLOTS);
         this.ui.sound?.tap();
+        this.save();
         this.render();
       });
       rackEl.appendChild(btn);

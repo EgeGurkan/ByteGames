@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-android:
-    name: Build Byte Games APK & AAB
+    name: Build ByteGames.apk
     runs-on: ubuntu-latest
 
     steps:
@@ -163,13 +163,13 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Build Debug & Release APKs + AAB with Gradle
+      - name: Build Release APK with Gradle
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Sign Release APK (Installable on Any Android Device)
+      - name: Sign Release APK as ByteGames.apk
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -178,57 +178,45 @@ jobs:
         run: |
           mkdir -p dist-apk
 
-          DEBUG_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-          if [ -n "$DEBUG_APK" ]; then
-            cp "$DEBUG_APK" dist-apk/Byte-Games-debug.apk
-          fi
-
-          RELEASE_AAB=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
-          if [ -n "$RELEASE_AAB" ]; then
-            cp "$RELEASE_AAB" dist-apk/Byte-Games-release.aab
-          fi
-
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > release.keystore
             KS_PASS="$KEYSTORE_PASSWORD"
             K_ALIAS="$KEY_ALIAS"
             K_PASS="$KEY_PASSWORD"
           else
-            keytool -genkeypair -v \
+            echo "::warning::Signing secrets not set; signing with a temporary key (updates will require uninstalling the previous version)."
+            KS_PASS="$(openssl rand -hex 16)"
+            K_ALIAS="bytegames"
+            K_PASS="$KS_PASS"
+            keytool -genkeypair -noprompt \
               -keystore release.keystore \
-              -alias bytegames \
+              -alias "$K_ALIAS" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -storepass bytegames123 \
-              -keypass bytegames123 \
-              -dname "CN=Byte Games, OU=Games, O=ByteGames, L=Istanbul, S=Istanbul, C=TR"
-            KS_PASS="bytegames123"
-            K_ALIAS="bytegames"
-            K_PASS="bytegames123"
+              -storepass "$KS_PASS" \
+              -keypass "$K_PASS" \
+              -dname "CN=ByteGames"
           fi
 
           BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          ALIGNED_APK="dist-apk/Byte-Games-aligned.apk"
-          SIGNED_APK="dist-apk/Byte-Games-release-signed.apk"
+          ALIGNED_APK="$RUNNER_TEMP/aligned.apk"
 
-          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/zipalign" -p -f 4 "$UNSIGNED_APK" "$ALIGNED_APK"
           "$BUILD_TOOLS_DIR/apksigner" sign \
             --ks release.keystore \
             --ks-key-alias "$K_ALIAS" \
             --ks-pass "pass:$KS_PASS" \
             --key-pass "pass:$K_PASS" \
-            --out "$SIGNED_APK" \
+            --out dist-apk/ByteGames.apk \
             "$ALIGNED_APK"
-          rm -f "$ALIGNED_APK" release.keystore
+          rm -f "$ALIGNED_APK" release.keystore dist-apk/*.idsig
 
-      - name: Upload Byte Games APK Artifacts
+      - name: Upload ByteGames.apk
         uses: actions/upload-artifact@v4
         with:
-          name: Byte-Games-Android-APK
-          path: |
-            dist-apk/Byte-Games-release-signed.apk
-            dist-apk/Byte-Games-debug.apk
-            dist-apk/Byte-Games-release.aab
+          name: ByteGames
+          path: dist-apk/ByteGames.apk
+          if-no-files-found: error
           retention-days: 30

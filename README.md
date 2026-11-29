@@ -1,6 +1,6 @@
 # Byte Games — 50-in-1 Bilingual (EN / TR) Puzzle, Card, Board \& Arcade Hub
 
-**Byte Games** is a lightweight, offline-first, mobile-ready **50-in-1** game collection built with zero external runtime dependencies (Vanilla HTML5, CSS3, Canvas, JavaScript, and Web Audio API). Featuring instant **English (`EN`) / Turkish (`TR`)** language switching, randomized game discovery on every launch, a fast live search bar, 9 curated light/dark themes, custom theme-adaptive scrollbars, and local Pass-and-Play + AI multiplayer, it runs directly in any modern browser, opens as a single standalone `index.html` file, installs as a Progressive Web App (PWA), and compiles automatically into a signed Android `.apk` / `.aab` via **Capacitor** and **GitHub Actions**.
+**Byte Games** is a lightweight, offline-first, mobile-ready **50-in-1** game collection built with zero external runtime dependencies (Vanilla HTML5, CSS3, Canvas, JavaScript, and Web Audio API). Featuring instant **English (`EN`) / Turkish (`TR`)** language switching, randomized game discovery on every launch, a fast live search bar, 9 curated light/dark themes, custom theme-adaptive scrollbars, and local Pass-and-Play + AI multiplayer, it runs directly in any modern browser, opens as a single standalone `index.html` file, installs as a Progressive Web App (PWA), and compiles automatically into a single signed Android APK (`ByteGames.apk`) via **Capacitor** and **GitHub Actions**.
 
 **Live:** [https://egegurkan.github.io/ByteGames/](https://egegurkan.github.io/ByteGames/)
 
@@ -69,13 +69,15 @@
 
 ---
 
-## Automated Android APK \& AAB Build (GitHub Actions)
+## Android APK (GitHub Actions)
 
-This repository includes automated workflows that compile **Byte Games** into a signed Android `.apk` and `.aab` in the cloud:
+The latest **`ByteGames.apk`** is available on the [Releases page](https://github.com/EgeGurkan/ByteGames/releases). The workflow in `.github/workflows/main.yml` builds it in the cloud:
 
-1. Push your changes to `main` (or trigger the Android workflow manually in the **Actions** tab).
-2. Download the **`Byte-Games-Android-APK`** artifact once the run completes (\~2–3 minutes).
-3. Inside the archive you will find **`Byte-Games-release-signed.apk`**, **`Byte-Games-debug.apk`**, and **`Byte-Games-release.aab`**.
+1. Push your changes to `main` (or run the workflow manually from the **Actions** tab).
+2. When the run completes (\~2–3 minutes), download the **`ByteGames`** artifact.
+3. It contains a single signed, installable file: **`ByteGames.apk`**.
+
+To sign every build with the same key (so updates install over earlier versions), add the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Without them, each build is signed with a new temporary key.
 
 ---
 
@@ -83,13 +85,15 @@ This repository includes automated workflows that compile **Byte Games** into a 
 
 ### 1. Original Clean-Room Implementation \& Intellectual Property
 
-All source code, user interface layouts, canvas graphics, bilingual word lists, vector icons, and procedurally synthesized Web Audio sound effects in this repository are **100% original works** created specifically for this project. No proprietary source code, copyrighted artwork, audio recordings, or protected assets from any third-party game or publisher are included or redistributed.
+All source code, user interface layouts, canvas graphics, bilingual word lists, vector icons, and procedurally synthesized Web Audio sound effects in this repository are **original works** created specifically for this project. No proprietary source code, copyrighted artwork, audio recordings, or protected assets from any third-party game or publisher are included or redistributed.
 
 The game rules implemented across all 50 games represent traditional public-domain or abstract mathematical, logic, word, card, board, time-management, tower-defense, racing, and arcade gameplay mechanics, which are not subject to copyright protection under international copyright law (including 17 U.S.C. § 102(b) and EU Software Directive principles).
 
 ### 2. Trademark \& Non-Affiliation Disclaimer
 
-**Byte Games** is an independent software project and is **not** affiliated with, endorsed by, sponsored by, or officially connected with SYBO / Kiloo (*Subway Surfers*), King (*Candy Crush Saga*), Hasbro (*Boggle*), Mattel (*UNO*), ThinkFun / Ravensburger (*Rush Hour*), Taito (*Arkanoid*), Atari (*Breakout*), Nikoli (*Sudoku / Shikaku*), The New York Times (*Wordle*), Big Duck Games (*Flow Free*), Microsoft (*Minesweeper / Solitaire / FreeCell*), The Tetris Company (*Tetris*), Bandai Namco (*Pac-Man*), State of Play (*INKS.*), dotGEARS (*Flappy Bird*), Halfbrick (*Fruit Ninja*), or any other third-party trademark owners. Any genre or rule-set terms are used strictly in a nominative, functional capacity.
+**Byte Games** is an independent software project and is **not** affiliated with, endorsed by, sponsored by, or officially connected with SYBO / Kiloo (*Subway Surfers*), King (*Candy Crush Saga*), Hasbro (*Boggle*), Mattel (*UNO*), ThinkFun / Ravensburger (*Rush Hour*), Taito (*Arkanoid*), Atari (*Breakout*), Nikoli (*Sudoku / Shikaku*), The New York Times (*Wordle*), Big Duck Games (*Flow Free*), Microsoft (*Minesweeper / Solitaire / FreeCell*), The Tetris Company (*Tetris*), Bandai Namco (*Pac-Man*), State of Play (*INKS.*), dotGEARS (*Flappy Bird*), Halfbrick (*Fruit Ninja*), or any other third-party trademark owners. All trademarks are the property of their respective owners. Any genre or rule-set terms are used strictly in a nominative, descriptive capacity to describe the type of gameplay, and no third-party logos, characters, artwork or trade dress are used.
+
+If you are a rights holder and believe any name, element or content in this project infringes your rights, please [open an issue](https://github.com/EgeGurkan/ByteGames/issues). Reported content will be reviewed promptly and renamed or removed where appropriate.
 
 ### 3. Privacy \& Zero Data Collection Policy
 
@@ -97,8 +101,10 @@ This application operates **100% offline and client-side**. It collects **zero p
 
 ### 4. No Warranty \& Limitation of Liability
 
-THE SOFTWARE AND ANY COMPILED BINARIES (INCLUDING APK AND AAB FILES) ARE PROVIDED **"AS IS"**, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+THE SOFTWARE AND ANY COMPILED BINARIES (INCLUDING THE APK FILE) ARE PROVIDED **"AS IS"**, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+Byte Games is a free, non-commercial hobby project. It contains no real-money gambling, purchases or prizes; chips, coins and scores in the games have no monetary value.
 
 ### 5. License
 
-This project is licensed under the **MIT License**.
+This project is licensed under the [MIT License](LICENSE) © 2026 Byte Games Contributors.
